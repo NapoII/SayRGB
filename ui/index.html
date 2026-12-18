@@ -58,6 +58,7 @@ button{font:inherit;color:inherit}
 .temps{display:flex;gap:34px;margin-left:auto}
 .t{display:flex;align-items:baseline;gap:8px}
 .t b{font-family:var(--display);font-weight:800;font-size:1.9rem;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.t .na{font-size:.85rem;color:var(--mut);border:1px solid var(--line2);border-radius:30px;padding:4px 12px}
 .t b small{font-size:.5em;vertical-align:top;letter-spacing:0}
 .tick{height:48px;border-top:1px solid var(--line);display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .tick .run{display:inline-flex;gap:56px;padding-left:56px;animation:marq 40s linear infinite;font-size:.74rem;letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
@@ -294,7 +295,7 @@ function makePool(){const pool=[],keys=['ring','ram','fan'],cols=Object.keys(COL
   {say:'Normal speed again.',reply:'speed: x1',act:()=>st.speed=1}];
  for(const c of ['blue','red','purple','cyan','green','orange'])specials.push({say:`Everything ${c}.`,reply:`all parts: ${c}`,act:()=>keys.forEach(k=>{set(k,c);if(st[k].m==='rainbow')st[k].m=k==='ram'?'pulse':'spin'})});
  pool.push(...specials);
- while(pool.length<40){const k=pick(keys),c=pick(cols.filter(x=>x!=='white')),m=pick(Object.keys(MODE)),n=pick(NAMES[k]),w=pick(MODE[m]);
+ while(pool.length<40){const k=pick(keys),c=pick(cols.filter(x=>x!=='white')),m=pick(k==='ram'?['pulse','solid']:Object.keys(MODE)),n=pick(NAMES[k]),w=pick(MODE[m]);
   const keep=Math.random()<.3,lo=n.replace(/^(My|The) /,x=>x.toLowerCase());
   const say=keep?`${n} in ${c}.`:pick([`${n} ${c}, ${w}.`,`Make ${lo} ${c}. ${w[0].toUpperCase()+w.slice(1)}.`]);
   if(pool.some(p=>p.say===say))continue;
@@ -332,7 +333,7 @@ function status(){const c=S.config,d=S.devices,n=d.pumpLcd+d.fanLcds;$('#st').cl
  else if(configured(c)){$('#stTxt').textContent='Paused';$('#stSub').textContent='setup saved, not playing. Say "apply".'}
  else{$('#stTxt').textContent='Not set up';$('#stSub').textContent='tell your agent what you want'}
  const s=S.sensors,rows=[['CPU',s.cpu],['GPU',s.gpu]];if(s.water!=null)rows.push(['Water',s.water]);
- $('#temps').innerHTML=rows.map(r=>`<div class="t"><b>${r[1]==null?'n/a':Math.round(r[1])+'<small>°</small>'}</b><span class="label">${r[0]}</span></div>`).join('');
+ $('#temps').innerHTML=rows.map(r=>`<div class="t">${r[1]==null?`<span class="na" title="${esc(r[0]==='CPU'?s.cpuNote||'':'')}">${r[0]==='CPU'&&s.cpuNote?'needs admin once':'not found'}</span>`:'<b>'+Math.round(r[1])+'<small>°</small></b>'}<span class="label">${r[0]}</span></div>`).join('');
  if(s.water!=null)$('#tempNum').textContent=Math.round(s.water)+'°'}
 
 /* terminal */
