@@ -1,4 +1,4 @@
-// LianLiCtl: config file, agent commands, sensors, tray and the local web UI.
+// SayRGB: config file, agent commands, sensors, tray and the local web UI.
 // One setup, then only a tiny tray process keeps everything running.
 using System;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-namespace LianLiCtl
+namespace SayRGB
 {
     static partial class Program
     {
@@ -29,7 +29,7 @@ namespace LianLiCtl
             }
         }
         static string BinDir { get { return AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'); } }
-        static string TrayExe { get { return Path.Combine(BinDir, "lianlictl-tray.exe"); } }
+        static string TrayExe { get { return Path.Combine(BinDir, "sayrgb-tray.exe"); } }
 
         // ------------------------------------------------------------ config.ini
         // One line per option of "play": "key = value", or "key = on". "#" starts a comment.
@@ -57,9 +57,9 @@ namespace LianLiCtl
             public static void Save(List<KeyValuePair<string, string>> l)
             {
                 var sb = new StringBuilder();
-                sb.AppendLine("# lianlictl config. Every line is one option of \"lianlictl play\".");
-                sb.AppendLine("# Edit by hand, with \"lianlictl set key value\", in the UI, or let your agent do it.");
-                sb.AppendLine("# Then run \"lianlictl apply\". All keys: see AGENTS.md");
+                sb.AppendLine("# sayrgb config. Every line is one option of \"sayrgb play\".");
+                sb.AppendLine("# Edit by hand, with \"sayrgb set key value\", in the UI, or let your agent do it.");
+                sb.AppendLine("# Then run \"sayrgb apply\". All keys: see AGENTS.md");
                 foreach (var kv in l) sb.AppendLine(kv.Key + " = " + kv.Value);
                 File.WriteAllText(FilePath, sb.ToString(), new UTF8Encoding(false));
             }
@@ -183,7 +183,7 @@ namespace LianLiCtl
                         string lib = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawnIO", "PawnIOLib.dll");
                         if (!File.Exists(lib)) { CpuNote = "PawnIO not installed (winget install namazso.PawnIO)"; return null; }
                         LoadLibrary(lib);
-                        if (pawnio_open(out pw) != 0) { CpuNote = "needs admin: lianlictl install --admin"; return null; }
+                        if (pawnio_open(out pw) != 0) { CpuNote = "needs admin: sayrgb install --admin"; return null; }
                         var blob = File.ReadAllBytes(mod);
                         if (pawnio_load(pw, blob, (UIntPtr)blob.Length) != 0) { CpuNote = "no AMD Zen CPU"; return null; }
                         pwOk = true;
@@ -204,14 +204,14 @@ namespace LianLiCtl
         static bool PlayRunning()
         {
             Mutex m;
-            if (Mutex.TryOpenExisting("Global\\LianLiCtlPlay", out m)) { m.Dispose(); return true; }
+            if (Mutex.TryOpenExisting("Global\\SayRGBPlay", out m)) { m.Dispose(); return true; }
             return false;
         }
 
         static bool TrayRunning()
         {
             Mutex m;
-            if (Mutex.TryOpenExisting("Local\\LianLiCtlTray", out m)) { m.Dispose(); return true; }
+            if (Mutex.TryOpenExisting("Local\\SayRGBTray", out m)) { m.Dispose(); return true; }
             return false;
         }
 
@@ -296,7 +296,7 @@ namespace LianLiCtl
             if (Flag(a, "--json")) { Console.WriteLine(Json(st)); return 0; }
             var d = (Dictionary<string, object>)st["devices"];
             var s = (Dictionary<string, object>)st["sensors"];
-            Console.WriteLine("lianlictl " + Version + "   running: " + ((bool)st["running"] ? "yes" : "no") + "   tray: " + ((bool)st["tray"] ? "yes" : "no"));
+            Console.WriteLine("sayrgb " + Version + "   running: " + ((bool)st["running"] ? "yes" : "no") + "   tray: " + ((bool)st["tray"] ? "yes" : "no"));
             Console.WriteLine("devices   pump lcd " + d["pumpLcd"] + ", fan lcds " + d["fanLcds"] + ", fan controller " + d["fanController"] + ", wireless dongle " + d["wirelessDongle"] + ", openrgb devices " + d["openrgbDevices"]);
             Console.WriteLine("sensors   cpu " + (s["cpu"] ?? "n/a") + ", gpu " + (s["gpu"] ?? "n/a") + (s.ContainsKey("cpuNote") ? "   (" + s["cpuNote"] + ")" : ""));
             Console.WriteLine("config    " + st["configFile"]);
@@ -316,11 +316,11 @@ namespace LianLiCtl
 
         static int SetCmd(string[] a)
         {
-            if (a.Length < 3) { Console.WriteLine("lianlictl set <key> <value>   (value off removes a switch)"); return 1; }
+            if (a.Length < 3) { Console.WriteLine("sayrgb set <key> <value>   (value off removes a switch)"); return 1; }
             var l = Cfg.Load();
             Cfg.Set(l, a[1], string.Join(" ", a.Skip(2)));
             Cfg.Save(l);
-            Console.WriteLine(a[1] + " = " + string.Join(" ", a.Skip(2)) + "   (run: lianlictl apply)");
+            Console.WriteLine(a[1] + " = " + string.Join(" ", a.Skip(2)) + "   (run: sayrgb apply)");
             return 0;
         }
 
@@ -328,7 +328,7 @@ namespace LianLiCtl
         {
             if (a.Length < 2) return 1;
             var l = Cfg.Load(); Cfg.Set(l, a[1], null); Cfg.Save(l);
-            Console.WriteLine(a[1] + " removed   (run: lianlictl apply)");
+            Console.WriteLine(a[1] + " removed   (run: sayrgb apply)");
             return 0;
         }
 
@@ -340,8 +340,8 @@ namespace LianLiCtl
 
         static int ApplyCmd()
         {
-            if (TrayRunning()) { Signal("Local\\LianLiCtlApply"); Console.WriteLine("applied, the tray restarts playback (about 5 s)"); return 0; }
-            if (PlayRunning()) { Console.WriteLine("an older lianlictl play is still running. Stop it first: lianlictl stop"); return 1; }
+            if (TrayRunning()) { Signal("Local\\SayRGBApply"); Console.WriteLine("applied, the tray restarts playback (about 5 s)"); return 0; }
+            if (PlayRunning()) { Console.WriteLine("an older sayrgb play is still running. Stop it first: sayrgb stop"); return 1; }
             Process.Start(new ProcessStartInfo(TrayExe) { WorkingDirectory = BinDir, UseShellExecute = false });
             Console.WriteLine("tray started");
             return 0;
@@ -349,14 +349,14 @@ namespace LianLiCtl
 
         static int StopCmd()
         {
-            if (TrayRunning()) { Signal("Local\\LianLiCtlQuit"); Console.WriteLine("tray stops"); return 0; }
+            if (TrayRunning()) { Signal("Local\\SayRGBQuit"); Console.WriteLine("tray stops"); return 0; }
             Console.WriteLine("tray is not running");
             return 0;
         }
 
         static int UiCmd()
         {
-            if (TrayRunning()) Signal("Local\\LianLiCtlUi");
+            if (TrayRunning()) Signal("Local\\SayRGBUi");
             else Process.Start(new ProcessStartInfo(TrayExe, "--ui") { WorkingDirectory = BinDir, UseShellExecute = false });
             Console.WriteLine("http://localhost:" + UiPort + "/");
             return 0;
@@ -386,10 +386,10 @@ namespace LianLiCtl
             return null;
         }
 
-        /// lianlictl video <file> [name] [--fps 30]: turns any video or gif into frames for pump and fans.
+        /// sayrgb video <file> [name] [--fps 30]: turns any video or gif into frames for pump and fans.
         static int VideoCmd(string[] a)
         {
-            if (a.Length < 2 || !File.Exists(a[1])) { Console.WriteLine("lianlictl video <file.mp4|webm|gif> [name] [--fps 30]"); return 1; }
+            if (a.Length < 2 || !File.Exists(a[1])) { Console.WriteLine("sayrgb video <file.mp4|webm|gif> [name] [--fps 30]"); return 1; }
             string ff = FindFfmpeg();
             if (ff == null) { Console.WriteLine("ffmpeg not found. Install: winget install Gyan.FFmpeg"); return 1; }
             string name = a.Length > 2 && !a[2].StartsWith("--") ? a[2] : Path.GetFileNameWithoutExtension(a[1]);
@@ -406,7 +406,7 @@ namespace LianLiCtl
                 using (var p = Process.Start(psi)) p.WaitForExit();
                 Console.WriteLine(t.sub + ": " + Directory.GetFiles(o, "*.jpg").Length + " frames  " + o);
             }
-            Console.WriteLine("use it:  lianlictl set pump \"" + Path.Combine(dir, "pump-480") + "\"   or   lianlictl set fans \"" + Path.Combine(dir, "fan-400") + "\"");
+            Console.WriteLine("use it:  sayrgb set pump \"" + Path.Combine(dir, "pump-480") + "\"   or   sayrgb set fans \"" + Path.Combine(dir, "fan-400") + "\"");
             return 0;
         }
 
@@ -419,11 +419,11 @@ namespace LianLiCtl
             st.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { target });
             st.InvokeMember("Arguments", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { args });
             st.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(target) });
-            st.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { "lianlictl" });
+            st.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, sc, new object[] { "sayrgb" });
             st.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, sc, null);
         }
 
-        static string StartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "LianLiCtl.lnk"); } }
+        static string StartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "SayRGB.lnk"); } }
 
         /// install: start the tray at logon. --admin: as scheduled task with admin rights (needed for the CPU temperature).
         static int InstallCmd(string[] a)
@@ -431,11 +431,11 @@ namespace LianLiCtl
             if (Flag(a, "--admin"))
             {
                 string tr = "\\\"" + TrayExe + "\\\"";
-                var psi = new ProcessStartInfo("schtasks.exe", "/Create /F /TN LianLiCtl /SC ONLOGON /RL HIGHEST /DELAY 0000:10 /TR \"" + tr + "\"") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+                var psi = new ProcessStartInfo("schtasks.exe", "/Create /F /TN SayRGB /SC ONLOGON /RL HIGHEST /DELAY 0000:10 /TR \"" + tr + "\"") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
                 try { using (var p = Process.Start(psi)) p.WaitForExit(); }
                 catch { Console.WriteLine("admin rights were not granted"); return 1; }
                 if (File.Exists(StartupLink)) File.Delete(StartupLink);
-                Console.WriteLine("installed: scheduled task \"LianLiCtl\" at logon, with admin rights");
+                Console.WriteLine("installed: scheduled task \"SayRGB\" at logon, with admin rights");
                 return 0;
             }
             Shortcut(StartupLink, TrayExe, "");
@@ -446,11 +446,11 @@ namespace LianLiCtl
         static int UninstallCmd()
         {
             if (File.Exists(StartupLink)) { File.Delete(StartupLink); Console.WriteLine("removed " + StartupLink); }
-            using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", "/Query /TN LianLiCtl") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+            using (var p = Process.Start(new ProcessStartInfo("schtasks.exe", "/Query /TN SayRGB") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
             {
                 p.WaitForExit();
                 if (p.ExitCode == 0)
-                    using (var q = Process.Start(new ProcessStartInfo("schtasks.exe", "/Delete /F /TN LianLiCtl") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })) q.WaitForExit();
+                    using (var q = Process.Start(new ProcessStartInfo("schtasks.exe", "/Delete /F /TN SayRGB") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden })) q.WaitForExit();
             }
             return 0;
         }
@@ -472,13 +472,13 @@ namespace LianLiCtl
                 Thread.Sleep(3000); // the pump needs a moment between two sessions
             }
             bool created;
-            using (var single = new Mutex(true, "Local\\LianLiCtlTray", out created))
+            using (var single = new Mutex(true, "Local\\SayRGBTray", out created))
             {
-                if (!created) { if (Flag(args, "--ui")) Signal("Local\\LianLiCtlUi"); return 0; }
+                if (!created) { if (Flag(args, "--ui")) Signal("Local\\SayRGBUi"); return 0; }
                 System.Windows.Forms.Application.EnableVisualStyles();
-                var apply = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\LianLiCtlApply");
-                var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\LianLiCtlQuit");
-                var ui = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\LianLiCtlUi");
+                var apply = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBApply");
+                var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBQuit");
+                var ui = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBUi");
 
                 var cfg = Cfg.Load();
                 if (wait >= 0) Cfg.Set(cfg, "delay", null); // the logon delay is only needed after boot
@@ -490,7 +490,7 @@ namespace LianLiCtl
                 }
 
                 var menu = new System.Windows.Forms.ContextMenuStrip();
-                menu.Items.Add("Open lianlictl", null, (s, e) => OpenUi());
+                menu.Items.Add("Open sayrgb", null, (s, e) => OpenUi());
                 menu.Items.Add("Restart", null, (s, e) => Restart());
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
                 menu.Items.Add("Quit", null, (s, e) => Quit());
@@ -686,7 +686,7 @@ namespace LianLiCtl
                 if (q.HttpMethod == "POST")
                 {
                     // custom header: a foreign website cannot send it without a CORS preflight, which we never allow
-                    if (q.Headers["X-LianLiCtl"] != "1") { Text(r, 403, "text/plain", "forbidden"); return; }
+                    if (q.Headers["X-SayRGB"] != "1") { Text(r, 403, "text/plain", "forbidden"); return; }
                     if (path == "/api/config")
                     {
                         string body; using (var sr = new StreamReader(q.InputStream, Encoding.UTF8)) body = sr.ReadToEnd();
@@ -701,7 +701,7 @@ namespace LianLiCtl
                     {
                         Text(r, 200, "application/json", "{\"ok\":true}");
                         r.Close();
-                        Signal("Local\\LianLiCtlApply");
+                        Signal("Local\\SayRGBApply");
                         return;
                     }
                 }

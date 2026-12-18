@@ -1,8 +1,10 @@
 <div align="center">
 
-# lianlictl
+# SayRGB
 
-**Lian Li screens, fans and light on Windows. Without L-Connect.**
+**Say what you want. Your PC glows.**
+
+Lian Li screens, fans and light on Windows. Without L-Connect.
 
 HydroShift II LCD · UNI FAN TL LCD · TL Wireless · RAM and ARGB through OpenRGB
 
@@ -52,13 +54,13 @@ Your device is missing? Open an issue with its USB ID. Most Lian Li gear speaks 
 ## Start
 
 ```powershell
-git clone https://github.com/YOURNAME/lianlictl
-cd lianlictl
+git clone https://github.com/YOURNAME/sayrgb
+cd sayrgb
 powershell -ExecutionPolicy Bypass -File build.ps1
 copy config.example.ini config.ini
-bin\lianlictl.exe status
-bin\lianlictl.exe install
-bin\lianlictl.exe apply
+bin\sayrgb.exe status
+bin\sayrgb.exe install
+bin\sayrgb.exe apply
 ```
 
 Close L-Connect first. Only one program can talk to the screens at a time.
@@ -67,7 +69,7 @@ Nothing to install for the build. It uses the C# compiler that already ships wit
 
 ## Agent mode
 
-The fastest way to use lianlictl is to not use it. Open a terminal in this folder and start your agent.
+The fastest way to use SayRGB is to not use it. Open a terminal in this folder and start your agent.
 
 ```
 claude      # Claude Code
@@ -90,40 +92,40 @@ The agent is told to suggest ideas, show what it changed, and never touch fan or
 
 ## The tiny runtime
 
-After setup only `lianlictl-tray.exe` runs. It plays the screens, keeps the light alive and shows two temperatures in the tray.
+After setup only `sayrgb-tray.exe` runs. It plays the screens, keeps the light alive and shows two temperatures in the tray.
 
 Measured on a Ryzen 9 9950X3D with one pump screen and three fan screens at 30 fps: about **3 % of one CPU core** and **under 200 MB RAM** (the video frames live in memory, so the disk stays quiet). The screens decode the video themselves. The UI only runs while you have it open.
 
 ## Commands
 
 ```
-lianlictl status [--json]         what is connected, what is running, all settings
-lianlictl config                  print config.ini
-lianlictl set <key> <value>       change a setting (value off removes a switch)
-lianlictl unset <key>             remove a setting
-lianlictl apply                   restart playback with the new settings
-lianlictl stop                    stop the tray
-lianlictl ui                      open the UI
-lianlictl video <file> [name]     turn any mp4, webm or gif into frames for pump and fans
-lianlictl sensors                 CPU and GPU temperature
-lianlictl install [--admin]       start at logon (--admin also unlocks the CPU temperature)
-lianlictl uninstall               remove the autostart
-lianlictl list                    talk to every Lian Li device once and report
-lianlictl color RRGGBB            one color everywhere
-lianlictl spin [options]          running light on fans and pump ring
-lianlictl image <file>            one still image on all screens
-lianlictl brightness 0..100       screen brightness
-lianlictl orgb                    list everything OpenRGB can control
+sayrgb status [--json]         what is connected, what is running, all settings
+sayrgb config                  print config.ini
+sayrgb set <key> <value>       change a setting (value off removes a switch)
+sayrgb unset <key>             remove a setting
+sayrgb apply                   restart playback with the new settings
+sayrgb stop                    stop the tray
+sayrgb ui                      open the UI
+sayrgb video <file> [name]     turn any mp4, webm or gif into frames for pump and fans
+sayrgb sensors                 CPU and GPU temperature
+sayrgb install [--admin]       start at logon (--admin also unlocks the CPU temperature)
+sayrgb uninstall               remove the autostart
+sayrgb list                    talk to every Lian Li device once and report
+sayrgb color RRGGBB            one color everywhere
+sayrgb spin [options]          running light on fans and pump ring
+sayrgb image <file>            one still image on all screens
+sayrgb brightness 0..100       screen brightness
+sayrgb orgb                    list everything OpenRGB can control
 ```
 
 All settings for `config.ini` are listed in [AGENTS.md](AGENTS.md#settings).
 
 ## How it works
 
-* Lian Li devices are plain USB devices with the WinUSB driver. lianlictl opens them directly through `winusb.dll`. No kernel driver, no service.
+* Lian Li devices are plain USB devices with the WinUSB driver. SayRGB opens them directly through `winusb.dll`. No kernel driver, no service.
 * The protocol is ported from [lian-li-linux](https://github.com/sgtaziz/lian-li-linux). Screen packets carry a DES encrypted header, frames are JPEG, light animations are compressed with [tinyuz](https://github.com/sisong/tinyuz) and stored in the fan controller.
 * RAM and mainboard light go through the local [OpenRGB](https://openrgb.org) SDK server. Run OpenRGB as a service once and forget it.
-* The code is two C# files. Read [src/LianLiCtl.cs](src/LianLiCtl.cs) for the devices and [src/App.cs](src/App.cs) for config, tray and UI.
+* The code is two C# files. Read [src/SayRGB.cs](src/SayRGB.cs) for the devices and [src/App.cs](src/App.cs) for config, tray and UI.
 
 ## Principles
 

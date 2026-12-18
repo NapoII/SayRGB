@@ -1,4 +1,4 @@
-﻿---
+---
 name: New device
 about: Your Lian Li (or OpenRGB) device is not supported yet
 labels: device
@@ -13,7 +13,7 @@ labels: device
 **What should work** (screen, light, temperature)
 
 
-**Output of** `bin\lianlictl.exe status`
+**Output of** `bin\sayrgb.exe status`
 
 ```
 ```

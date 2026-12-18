@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>lianlictl</title>
+<title>SayRGB</title>
 <style>
 @font-face{font-family:Archivo;font-weight:800;src:url(/fonts/archivo-800.woff2) format('woff2')}
 @font-face{font-family:'Space Grotesk';font-weight:400;src:url(/fonts/space-grotesk-400.woff2) format('woff2')}
@@ -119,7 +119,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
 <body>
 
 <header class="top"><div class="wrap">
-  <div class="brand">lianlictl</div>
+  <div class="brand">SayRGB</div>
   <nav><a href="#agent">Agent</a><a href="#devices">Devices</a><a href="#screens">Screens</a><a href="#light">Light</a></nav>
   <div class="live" id="live"><span class="dot"></span><span id="liveTxt">..</span></div>
 </div></header>
@@ -164,7 +164,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
 <section class="sec s-dark" id="screens"><div class="wrap">
   <div class="head rv"><span class="num">03</span><h2 class="display">Screens</h2></div>
   <div class="grid" id="screenCards"></div>
-  <p class="note rv">New video: <code>lianlictl video my-clip.mp4</code>, or ask your agent to make one.</p>
+  <p class="note rv">New video: <code>sayrgb video my-clip.mp4</code>, or ask your agent to make one.</p>
 </div></section>
 
 <section class="sec s-light" id="light"><div class="wrap">
@@ -175,7 +175,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
 <footer class="mani s-dark"><div class="wrap">
   <h2 class="display rv">FUCK THE GAMING BULLSHIT SOFTWARE.</h2>
   <p class="rv">No account. No cloud. No updater. No 400 MB launcher. Plain code you can read in one evening. Fork it, break it, make it yours.</p>
-  <div class="foot"><span>lianlictl <span id="ver"></span>, MIT, open source</span><span class="code" id="cfgPath"></span></div>
+  <div class="foot"><span>SayRGB <span id="ver"></span>, MIT, open source</span><span class="code" id="cfgPath"></span></div>
 </div></footer>
 
 <div class="bar" id="bar"><span>Unsaved changes</span><button id="apply">Apply</button></div>
@@ -265,7 +265,7 @@ if(first){$('#ver').textContent=S.version;$('#cfgPath').textContent=S.configFile
 $('#cmdClaude').textContent=`cd "${S.root}"; claude`;$('#cmdCodex').textContent=`cd "${S.root}"; codex`;
 buildDevices();buildScreens();buildLight();reveal()}}
 
-$('#apply').onclick=async()=>{const h={'Content-Type':'application/json','X-LianLiCtl':'1'};
+$('#apply').onclick=async()=>{const h={'Content-Type':'application/json','X-SayRGB':'1'};
 await fetch('/api/config',{method:'POST',headers:h,body:JSON.stringify(dirty)});await fetch('/api/apply',{method:'POST',headers:h});
 dirty={};$('#bar').classList.remove('show');toast('Applied. Screens come back in a few seconds.');setTimeout(()=>load(true),8000)};
 

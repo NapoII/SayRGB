@@ -1,4 +1,4 @@
-# Builds lianlictl with the C# compiler that ships with Windows. No Visual Studio, no SDK, no NuGet.
+# Builds sayrgb with the C# compiler that ships with Windows. No Visual Studio, no SDK, no NuGet.
 #   powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -8,19 +8,19 @@ $csc  = Join-Path $fw 'csc.exe'
 $wpf  = Join-Path $fw 'WPF'
 New-Item -ItemType Directory -Force $bin | Out-Null
 
-$src  = @("$root\src\LianLiCtl.cs", "$root\src\App.cs")
+$src  = @("$root\src\SayRGB.cs", "$root\src\App.cs")
 $refs = @('System.Drawing.dll', 'System.Web.Extensions.dll', 'System.Xaml.dll', "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll")
 $common = @('/nologo', '/optimize', '/platform:x64', '/nowarn:618') + ($refs | ForEach-Object { "/r:$_" })
 
 # command line tool for you and your agent
-& $csc @common /target:exe "/out:$bin\lianlictl.exe" @src
-if ($LASTEXITCODE) { throw 'build failed: lianlictl.exe' }
+& $csc @common /target:exe "/out:$bin\sayrgb.exe" @src
+if ($LASTEXITCODE) { throw 'build failed: sayrgb.exe' }
 
 # tray: keeps everything running, shows CPU and GPU temperature, hosts the UI
 $res = @("/resource:$root\ui\index.html,ui.html")
 Get-ChildItem "$root\ui\fonts\*.woff2" | ForEach-Object { $res += "/resource:$($_.FullName),font.$($_.Name)" }
-& $csc @common /target:winexe /define:TRAY /r:System.Windows.Forms.dll @res "/out:$bin\lianlictl-tray.exe" @src
-if ($LASTEXITCODE) { throw 'build failed: lianlictl-tray.exe' }
+& $csc @common /target:winexe /define:TRAY /r:System.Windows.Forms.dll @res "/out:$bin\sayrgb-tray.exe" @src
+if ($LASTEXITCODE) { throw 'build failed: sayrgb-tray.exe' }
 
 # CPU temperature on AMD Ryzen: PawnIO module (LGPL 2.1, https://github.com/namazso/PawnIO.Modules), pinned and verified
 $mod = Join-Path $bin 'AMDFamily17.bin'

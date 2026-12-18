@@ -1,13 +1,13 @@
 # Contributing
 
-Forks and pull requests are welcome. Here is how to keep lianlictl what it is.
+Forks and pull requests are welcome. Here is how to keep SayRGB what it is.
 
 ## The bar
 
 * **Small.** No new dependency unless it ships with Windows. No framework, no package manager.
 * **Readable.** Someone should understand a change in five minutes. Comments say why, not what.
 * **Real hardware.** Say which devices you tested on. Untested protocol code is a guess.
-* **Never fan or pump speed.** lianlictl does light and screens. Speed stays with the BIOS.
+* **Never fan or pump speed.** SayRGB does light and screens. Speed stays with the BIOS.
 * **User first.** If a feature needs explaining, make it simpler until it does not.
 
 ## New device
@@ -20,8 +20,8 @@ Forks and pull requests are welcome. Here is how to keep lianlictl what it is.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
-bin\lianlictl.exe selftest
-bin\lianlictl.exe list
+bin\sayrgb.exe selftest
+bin\sayrgb.exe list
 ```
 
 ## Writing style

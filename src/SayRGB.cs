@@ -1,4 +1,4 @@
-// lianlictl: Lian Li HydroShift II LCD, TL LCD fans, wired and wireless controllers on Windows (WinUSB)
+// sayrgb: Lian Li HydroShift II LCD, TL LCD fans, wired and wireless controllers on Windows (WinUSB)
 // Protokoll nach lian-li-linux (MIT, https://github.com/sgtaziz/lian-li-linux) und tinyuz (MIT).
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
-namespace LianLiCtl
+namespace SayRGB
 {
     static class Log
     {
@@ -1110,7 +1110,7 @@ namespace LianLiCtl
         static int Main(string[] args)
         {
             timeBeginPeriod(1); // Sleep(1) soll wirklich ~1 ms dauern, nicht 15,6 ms
-            Log.FilePath = System.IO.Path.Combine(RootDir, "lianlictl.log");
+            Log.FilePath = System.IO.Path.Combine(RootDir, "sayrgb.log");
 #if TRAY
             return TrayMain(args);
 #else
@@ -1159,7 +1159,7 @@ namespace LianLiCtl
                             var s = tc.GetStream(); s.ReadTimeout = 5000;
                             Action<uint, uint, byte[]> snd = (dev, id, data) => { var h = B.Cat(Encoding.ASCII.GetBytes("ORGB"), BitConverter.GetBytes(dev), BitConverter.GetBytes(id), BitConverter.GetBytes((uint)data.Length), data); s.Write(h, 0, h.Length); };
                             Func<byte[]> rcv = () => { var h = new byte[16]; int n = 0; while (n < 16) n += s.Read(h, n, 16 - n); var bb = new byte[BitConverter.ToUInt32(h, 12)]; n = 0; while (n < bb.Length) n += s.Read(bb, n, bb.Length - n); return bb; };
-                            snd(0, 50, Encoding.ASCII.GetBytes("LianLiCtl-argb\0"));
+                            snd(0, 50, Encoding.ASCII.GetBytes("SayRGB-argb\0"));
                             snd(0, 0, new byte[0]);
                             uint cnt = BitConverter.ToUInt32(rcv(), 0); int mb = -1;
                             for (uint i = 0; i < cnt && mb < 0; i++) { snd(i, 1, new byte[0]); var bb = rcv(); if (BitConverter.ToInt32(bb, 4) == 0) mb = (int)i; }
@@ -1182,7 +1182,7 @@ namespace LianLiCtl
                             var s = tc.GetStream(); s.ReadTimeout = 5000;
                             Action<uint, uint, byte[]> snd = (dev, id, data) => { var h = B.Cat(Encoding.ASCII.GetBytes("ORGB"), BitConverter.GetBytes(dev), BitConverter.GetBytes(id), BitConverter.GetBytes((uint)data.Length), data); s.Write(h, 0, h.Length); };
                             Func<byte[]> rcv = () => { var h = new byte[16]; int n = 0; while (n < 16) n += s.Read(h, n, 16 - n); var bb = new byte[BitConverter.ToUInt32(h, 12)]; n = 0; while (n < bb.Length) n += s.Read(bb, n, bb.Length - n); return bb; };
-                            snd(0, 50, Encoding.ASCII.GetBytes("LianLiCtl-list\0"));
+                            snd(0, 50, Encoding.ASCII.GetBytes("SayRGB-list\0"));
                             snd(0, 0, new byte[0]);
                             uint cnt = BitConverter.ToUInt32(rcv(), 0);
                             for (uint i = 0; i < cnt; i++)
@@ -1231,7 +1231,7 @@ namespace LianLiCtl
 
         static void Usage()
         {
-            Console.WriteLine("lianlictl " + Version + "   Lian Li screens, fans and light. Without L-Connect.");
+            Console.WriteLine("sayrgb " + Version + "   Lian Li screens, fans and light. Without L-Connect.");
             Console.WriteLine();
             Console.WriteLine("  status [--json]        what is connected and running, all settings");
             Console.WriteLine("  config                 print config.ini");
@@ -1454,7 +1454,7 @@ namespace LianLiCtl
         static int Play(string[] a)
         {
             bool created;
-            using (var mutex = new Mutex(true, "Global\\LianLiCtlPlay", out created))
+            using (var mutex = new Mutex(true, "Global\\SayRGBPlay", out created))
             {
                 if (!created) { Log.W("Laeuft bereits."); return 0; }
                 string pumpDir = Arg(a, "--pump", null), fanDir = Arg(a, "--fans", null), color = Arg(a, "--color", null);
@@ -1612,7 +1612,7 @@ namespace LianLiCtl
                                 while (n < bb.Length) { int k = s.Read(bb, n, bb.Length - n); if (k <= 0) throw new IOException("Verbindung zu"); n += k; }
                                 return bb;
                             };
-                            snd(0, 50, Encoding.ASCII.GetBytes("LianLiCtl-ARGB\0"));
+                            snd(0, 50, Encoding.ASCII.GetBytes("SayRGB-ARGB\0"));
                             snd(0, 0, new byte[0]);
                             uint cnt = BitConverter.ToUInt32(rcv(), 0); int mb = -1;
                             for (uint i = 0; i < cnt && mb < 0; i++) { snd(i, 1, new byte[0]); var bb = rcv(); if (BitConverter.ToInt32(bb, 4) == 0) mb = (int)i; }
@@ -1673,7 +1673,7 @@ namespace LianLiCtl
                                 while (n < b.Length) { int k = s.Read(b, n, b.Length - n); if (k <= 0) throw new IOException("Verbindung zu"); n += k; }
                                 return b;
                             };
-                            send(0, 50, Encoding.ASCII.GetBytes("LianLiCtl\0"));
+                            send(0, 50, Encoding.ASCII.GetBytes("SayRGB\0"));
                             send(0, 0, new byte[0]);
                             uint count = BitConverter.ToUInt32(recv(), 0);
                             int devIdx = -1, leds = 0, directIdx = -1;

@@ -1,6 +1,6 @@
 # Third party
 
-lianlictl stands on the work of these projects. Thank you.
+SayRGB stands on the work of these projects. Thank you.
 
 ## lian-li-linux
 
@@ -25,7 +25,7 @@ GNU Lesser General Public License 2.1 or later, Copyright (C) 2025 namazso. Sour
 
 ## OpenRGB
 
-Not bundled. lianlictl talks to a running OpenRGB SDK server over its documented network protocol.
+Not bundled. SayRGB talks to a running OpenRGB SDK server over its documented network protocol.
 https://openrgb.org
 
 ## Archivo and Space Grotesk

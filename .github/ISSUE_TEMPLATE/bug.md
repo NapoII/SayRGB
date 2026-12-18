@@ -1,4 +1,4 @@
-﻿---
+---
 name: Something broke
 about: It did not do what you expected
 labels: bug
@@ -10,7 +10,7 @@ labels: bug
 **What you saw**
 
 
-**Output of** `bin\lianlictl.exe status` **and the last lines of** `lianlictl.log`
+**Output of** `bin\sayrgb.exe status` **and the last lines of** `sayrgb.log`
 
 ```
 ```
