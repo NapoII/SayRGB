@@ -10,7 +10,7 @@ Lian Li screens, fans and light on Windows. Without L-Connect.<br>
 RAM and mainboard light through OpenRGB. CPU and GPU temperature in the tray.
 
 [![build](https://github.com/NapoII/SayRGB/actions/workflows/build.yml/badge.svg)](https://github.com/NapoII/SayRGB/actions/workflows/build.yml)
-[![release](https://img.shields.io/github/v/release/NapoII/SayRGB?color=050505&label=release)](https://github.com/NapoII/SayRGB/releases/latest)
+[![release](https://img.shields.io/github/v/release/NapoII/SayRGB?color=050505&label=release&style=flat)](https://github.com/NapoII/SayRGB/releases/latest)
 [![license](https://img.shields.io/badge/license-Free%20Gaming-050505)](LICENSE)
 [![windows](https://img.shields.io/badge/Windows-10%20%7C%2011-050505)](#what-you-need)
 [![agent](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex-050505)](#let-your-agent-do-the-work)
