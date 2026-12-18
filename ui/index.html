@@ -40,7 +40,8 @@ button{font:inherit;color:inherit}
 .stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:clamp(20px,4vw,60px);align-items:center;padding:clamp(20px,4vh,50px) 0}
 .say-k{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 .say-k .you{font-family:var(--mono);font-size:.8rem;color:var(--mut)}
-.typed{font-size:clamp(2.8rem,6.2vw,6.2rem);min-height:1.84em;word-break:break-word}
+/* fixed height for three lines: the text changes, the page below never moves */
+.typed{font-size:clamp(2.3rem,4.4vw,4.6rem);height:2.82em;overflow:hidden;word-break:break-word}
 .cur{display:inline-block;width:.07em;height:.82em;background:#fff;margin-left:.06em;vertical-align:-.06em;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .reply{margin-top:28px;font-family:var(--mono);font-size:.95rem;color:var(--mut);min-height:1.6em;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
@@ -131,7 +132,7 @@ button{font:inherit;color:inherit}
 .rv{opacity:0;transform:translateY(28px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
 .rv.on{opacity:1;transform:none}
 @media (hover:hover) and (pointer:fine){.blob{opacity:1}}
-@media (max-width:960px){.stage{grid-template-columns:1fr}.rig{justify-self:center;max-width:480px}.tile{grid-column:span 6}.empty,.head{grid-template-columns:1fr}.steps,.agents{grid-template-columns:1fr}.top nav{display:none}.temps{margin-left:0}}
+@media (max-width:960px){.typed{height:3.72em}.stage{grid-template-columns:1fr}.rig{justify-self:center;max-width:480px}.tile{grid-column:span 6}.empty,.head{grid-template-columns:1fr}.steps,.agents{grid-template-columns:1fr}.top nav{display:none}.temps{margin-left:0}}
 @media (max-width:560px){.tile{grid-column:span 12}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
@@ -304,8 +305,7 @@ function makePool(){const pool=[],keys=['ring','ram','fan'],cols=Object.keys(COL
   if(pool.some(p=>p.say===say))continue;
   pool.push({say,reply:`${k==='ring'?'pump ring':k}: ${c}${keep?'':', '+m}`,act:()=>set(k,c,keep?null:m)})}
  return pool}
-const POOL=makePool();
-function* order(){let lastSay='';while(true){const a=POOL.slice().sort(()=>Math.random()-.5);if(a[0].say===lastSay)a.push(a.shift());for(const s of a){lastSay=s.say;yield s}}}
+const POOL=makePool();function* order(){let lastSay='';while(true){const a=POOL.slice().sort(()=>Math.random()-.5);if(a[0].say===lastSay)a.push(a.shift());for(const s of a){lastSay=s.say;yield s}}}
 (async function talk(){const tt=$('#tt'),rp=$('#reply'),q=order();
  for(const s of q){rp.classList.remove('show');await sleep(400);
   for(const ch of s.say){tt.textContent+=ch;await sleep(34+Math.random()*50)}
