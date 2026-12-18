@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="assets/logo.svg" width="112" alt="SayRGB logo">
 
@@ -85,7 +85,7 @@ Only if you want more:
 | Extra | For | Install |
 |---|---|---|
 | ffmpeg | mp4 and webm videos | `winget install Gyan.FFmpeg` |
-| OpenRGB | RAM and mainboard light | `winget install CalcProgrammer1.OpenRGB`, run it as a service |
+| OpenRGB | RAM and mainboard light | `winget install OpenRGB.OpenRGB`, run it as a service |
 | PawnIO | AMD CPU temperature in the tray | `winget install namazso.PawnIO`, then `sayrgb install --admin` |
 
 Your agent installs these when you ask for the feature.
