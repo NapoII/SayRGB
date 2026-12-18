@@ -125,6 +125,7 @@ button{font:inherit;color:inherit}
 
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;z-index:70;background:#050505;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:40px;padding:11px 20px;font-size:.9rem;transition:all .5s var(--ease);pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.gif .blob,.gif .statusbar,.gif .tick{visibility:hidden}
 .blob{position:fixed;left:0;top:0;width:24px;height:24px;border-radius:50%;background:#fff;mix-blend-mode:difference;pointer-events:none;z-index:80;transform:translate(-50%,-50%);transition:width .3s var(--ease),height .3s var(--ease);opacity:0}
 .blob.big2{width:62px;height:62px}
 .rv{opacity:0;transform:translateY(28px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
@@ -219,12 +220,14 @@ button{font:inherit;color:inherit}
 
 <footer class="mani lt" id="why"><div class="wrap">
   <h2 class="display rv">FUCK THE <span class="o">GAMING</span> BULLSHIT SOFTWARE.</h2>
-  <p class="rv">No account. No cloud. No updater. No 400 MB launcher. One tiny tray and plain code you can read in one evening. Fork it, break it, make it yours.</p>
-  <div class="foot"><span>SayRGB <span id="ver"></span>. MIT. Open source.</span><span class="mono" id="cfgPath"></span></div>
+  <p class="rv">No account. No cloud. No updater. No 400 MB launcher. One tiny tray and plain code you can read in one evening. Fork it, make it better, send it back. Free gaming.</p>
+  <div class="foot"><span>SayRGB <span id="ver"></span>. Free Gaming License. Fork it, send it back.</span><span class="mono" id="cfgPath"></span></div>
 </div></footer>
 <div class="toast" id="toast"></div>
 
 <script>
+/* ?gif: same random sequence every time and no cursor dot, used to record assets/demo.gif */
+if(new URLSearchParams(location.search).has('gif')){let s=20261218;Math.random=()=>(s=s*16807%2147483647)/2147483647;document.documentElement.classList.add('gif')}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const on=v=>v!=null&&!/^(off|false|no|0|)$/i.test(String(v));
@@ -272,7 +275,7 @@ function blend(p,dt){const k=Math.min(1,dt*3.5);for(let j=0;j<3;j++)p.c[j]+=(p.t
 function frame(now){const t=now/1000,dt=Math.min(.1,(now-last)/1000);last=now;
  blend(st.ring,dt);blend(st.ram,dt);blend(st.fan,dt);
  paint(RING,st.ring,t,RING.length,-.22*st.speed,3);paint(FAN,st.fan,t,FAN.length,-.12*st.speed,2);paint(RAM,st.ram,t,7,0,1);
- fanAng=(fanAng+dt*(st.fan.m==='spin'?220:520))%360;blades.setAttribute('transform',`rotate(${fanAng})`);
+ fanAng=document.documentElement.classList.contains('gif')?(t*300)%360:(fanAng+dt*(st.fan.m==='spin'?220:520))%360;blades.setAttribute('transform',`rotate(${fanAng})`);
  $('#scrRing').setAttribute('transform',`rotate(${(t*14)%360})`);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 function screen(s){$('#logo').style.transition=$('#tempScr').style.transition='opacity .6s';$('#logo').setAttribute('opacity',s==='logo'?1:0);$('#tempScr').setAttribute('opacity',s==='temp'?1:0)}

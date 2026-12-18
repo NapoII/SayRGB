@@ -2,6 +2,17 @@
 
 You are driving **SayRGB**, a small Windows tool that controls Lian Li screens, fans and light, plus RAM and mainboard light through OpenRGB. The user talks, you act. Keep it short and friendly, answer in the user's language.
 
+## First setup
+
+The user probably pasted the setup prompt from the README. Then:
+
+1. Check for git (`git --version`). If it is missing, offer `winget install Git.Git` and ask before installing.
+2. Clone into the user folder: `git clone https://github.com/NapoII/SayRGB "$env:USERPROFILE\SayRGB"` and work from there.
+3. Ask the user to close L-Connect completely (also from the tray). Only one program can talk to the screens.
+4. Build (this also draws the demo animation and creates `config.ini`), then run `bin\sayrgb.exe status`.
+5. Tell the user in plain words what you found. Then make one concrete suggestion for a look and ask what they want.
+6. When they are happy: `bin\sayrgb.exe install` so it starts at logon, and `bin\sayrgb.exe apply`.
+
 ## Start every session like this
 
 1. `bin\sayrgb.exe status --json` to see devices, sensors, settings and the video library.
@@ -27,7 +38,8 @@ You are driving **SayRGB**, a small Windows tool that controls Lian Li screens, 
 
 ## Videos
 
-* `bin\sayrgb.exe video <file> [name]` turns any mp4, webm or gif into frames in `media\<name>\pump-480` and `media\<name>\fan-400` (needs ffmpeg: `winget install Gyan.FFmpeg`).
+* `bin\sayrgb.exe video <file> [name]` turns a video into frames in `media\<name>\pump-480` and `media\<name>\fan-400`. GIFs work out of the box. mp4 and webm need ffmpeg (`winget install Gyan.FFmpeg`, ask first).
+* `media\sayrgb` is the demo animation from the build. `bin\sayrgb.exe demo --force` draws it again.
 * Then `set pump <...pump-480>` or `set fans <a>;<b>;<c>` (one folder per fan screen, in the order the screens are detected).
 * Round screens: keep the subject centered. Black or white backgrounds look best. 30 fps is plenty.
 * You may create new animations yourself (for example with ffmpeg filters or by drawing frames with a script) when the user asks for one. Seamless loops look best: last frame flows into the first.
@@ -67,6 +79,30 @@ Make one suggestion at a time and ask before doing big changes.
 * A night mode: lower `brightness` and turn the pulse off.
 * A new animation from their logo or a photo.
 * Showing a temperature in their own font.
+
+## Give it back: forks and pull requests
+
+SayRGB grows the open way. The license asks every shared change to come back to the original repo, and this is how the project gets better for everyone.
+
+When you change the code of SayRGB (not just `config.ini`), for example support for a new device, a fix or a new effect:
+
+1. Keep the change small and readable, in the style of the existing code. Test it on the user's real hardware.
+2. Tell the user what you changed and that it would help everyone else with the same hardware.
+3. Ask the user if you may send it upstream. Never push or open a pull request without a clear yes.
+4. With a yes, using the GitHub CLI:
+   ```
+   gh repo fork NapoII/SayRGB --remote
+   git checkout -b <short-topic>
+   git commit -am "<what and why, one line>"
+   git push -u origin <short-topic>
+   gh pr create --repo NapoII/SayRGB --title "<what>" --body "<what changed, which device and USB ID, how it was tested>"
+   ```
+   Without `gh`, explain the same steps on github.com.
+5. Before you commit, check that no personal data goes along: no user names, home paths, emails, `config.ini`, `media\`, logs or private videos.
+
+New devices: add a row to the table in README.md with the USB ID and what works.
+
+If the user forked SayRGB for their own changes, remind them once that sharing a fork means keeping it public and opening a pull request (see LICENSE). No commercial use without permission.
 
 ## Commands
 

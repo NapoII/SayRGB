@@ -34,4 +34,8 @@ if (-not (Test-Path $mod)) {
     Remove-Item $zip
 }
 
+# first build: draw the demo animation and create config.ini, so a fresh clone plays right away
+& "$bin\sayrgb.exe" demo | Out-Null
+if (-not (Test-Path "$root\config.ini")) { Copy-Item "$root\config.example.ini" "$root\config.ini" }
+
 Get-ChildItem $bin | ForEach-Object { '{0,-22} {1,8:N0} KB' -f $_.Name, ($_.Length / 1KB) }

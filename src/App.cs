@@ -391,11 +391,18 @@ namespace SayRGB
         {
             if (a.Length < 2 || !File.Exists(a[1])) { Console.WriteLine("sayrgb video <file.mp4|webm|gif> [name] [--fps 30]"); return 1; }
             string ff = FindFfmpeg();
-            if (ff == null) { Console.WriteLine("ffmpeg not found. Install: winget install Gyan.FFmpeg"); return 1; }
             string name = a.Length > 2 && !a[2].StartsWith("--") ? a[2] : Path.GetFileNameWithoutExtension(a[1]);
             foreach (var ch in Path.GetInvalidFileNameChars()) name = name.Replace(ch, '_');
             string fps = Arg(a, "--fps", "30");
             string dir = Path.Combine(RootDir, "media", name);
+            if (ff == null || a.Contains("--no-ffmpeg"))
+            {
+                // GIFs work without ffmpeg: Windows can decode them itself
+                if (!a[1].EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("ffmpeg not found. GIFs work without it. For mp4 and webm: winget install Gyan.FFmpeg"); return 1; }
+                GifToFrames(a[1], dir, int.Parse(fps));
+                Console.WriteLine("use it:  sayrgb set pump \"" + Path.Combine(dir, "pump-480") + "\"   or   sayrgb set fans \"" + Path.Combine(dir, "fan-400") + "\"");
+                return 0;
+            }
             foreach (var t in new[] { new { sub = "pump-480", px = 480 }, new { sub = "fan-400", px = 400 } })
             {
                 string o = Path.Combine(dir, t.sub);
@@ -408,6 +415,129 @@ namespace SayRGB
             }
             Console.WriteLine("use it:  sayrgb set pump \"" + Path.Combine(dir, "pump-480") + "\"   or   sayrgb set fans \"" + Path.Combine(dir, "fan-400") + "\"");
             return 0;
+        }
+
+        static System.Drawing.Imaging.ImageCodecInfo JpegCodec()
+        {
+            return System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == System.Drawing.Imaging.ImageFormat.Jpeg.Guid);
+        }
+
+        static void SaveJpeg(Bitmap b, string file)
+        {
+            var ep = new System.Drawing.Imaging.EncoderParameters(1);
+            ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 88L);
+            b.Save(file, JpegCodec(), ep);
+        }
+
+        static string[] FrameDirs(string dir)
+        {
+            var r = new[] { Path.Combine(dir, "pump-480"), Path.Combine(dir, "fan-400") };
+            foreach (var o in r)
+            {
+                if (Directory.Exists(o)) foreach (var f in Directory.GetFiles(o, "*.jpg")) File.Delete(f);
+                Directory.CreateDirectory(o);
+            }
+            return r;
+        }
+
+        /// GIF to frames with the decoder built into Windows, resampled to fps, scaled to fill the round screens
+        static void GifToFrames(string gif, string dir, int fps)
+        {
+            var outs = FrameDirs(dir);
+            using (var img = Image.FromFile(gif))
+            {
+                var fd = new System.Drawing.Imaging.FrameDimension(img.FrameDimensionsList[0]);
+                int n = img.GetFrameCount(fd);
+                var delays = new int[n];
+                try
+                {
+                    var raw = img.GetPropertyItem(0x5100).Value;
+                    for (int i = 0; i < n; i++) delays[i] = Math.Max(2, BitConverter.ToInt32(raw, i * 4)) * 10;
+                }
+                catch (ArgumentException) { for (int i = 0; i < n; i++) delays[i] = 100; }
+                int total = delays.Sum(), count = Math.Max(1, (int)Math.Round(total / 1000.0 * fps));
+                var starts = new int[n];
+                for (int i = 1; i < n; i++) starts[i] = starts[i - 1] + delays[i - 1];
+                int px0 = 0;
+                foreach (int px in new[] { 480, 400 })
+                {
+                    for (int k = 0; k < count; k++)
+                    {
+                        int ms = (int)(k * 1000.0 / fps), src = 0;
+                        while (src + 1 < n && starts[src + 1] <= ms) src++;
+                        img.SelectActiveFrame(fd, src);
+                        using (var b = new Bitmap(px, px))
+                        using (var g = Graphics.FromImage(b))
+                        {
+                            g.Clear(Color.Black);
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            double s = Math.Max((double)px / img.Width, (double)px / img.Height);
+                            int w = (int)Math.Ceiling(img.Width * s), h = (int)Math.Ceiling(img.Height * s);
+                            g.DrawImage(img, (px - w) / 2, (px - h) / 2, w, h);
+                            SaveJpeg(b, Path.Combine(outs[px0], string.Format("f{0:D4}.jpg", k + 1)));
+                        }
+                    }
+                    Console.WriteLine((px == 480 ? "pump-480" : "fan-400") + ": " + count + " frames  " + outs[px0]);
+                    px0++;
+                }
+            }
+        }
+
+        /// demo: draws the default animation (SayRGB mark, white light ring, one turn every 12.5 s), no files needed
+        static int DemoCmd(string[] a)
+        {
+            string dir = Path.Combine(RootDir, "media", "sayrgb");
+            if (File.Exists(Path.Combine(dir, "fan-400", "f0001.jpg")) && !a.Contains("--force")) { Console.WriteLine("demo exists: " + dir); return 0; }
+            var outs = FrameDirs(dir);
+            const int fps = 30; const double period = 12.5; int count = (int)(fps * period);
+            int px0 = 0;
+            foreach (int px in new[] { 480, 400 })
+            {
+                for (int k = 0; k < count; k++)
+                    using (var b = DemoFrame(px, (double)k / count))
+                        SaveJpeg(b, Path.Combine(outs[px0], string.Format("f{0:D4}.jpg", k + 1)));
+                Console.WriteLine((px == 480 ? "pump-480" : "fan-400") + ": " + count + " frames  " + outs[px0]);
+                px0++;
+            }
+            return 0;
+        }
+
+        static Bitmap DemoFrame(int px, double phase)
+        {
+            var b = new Bitmap(px, px);
+            using (var g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.Black);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                float c = px / 2f, ring = px * 0.40f, dot = px * 0.017f;
+                const int leds = 36, spots = 3;
+                for (int i = 0; i < leds; i++)
+                {
+                    double p = ((double)i / leds + phase) % 1, d = 1;
+                    for (int s = 0; s < spots; s++) { double q = Math.Abs((p + (double)s / spots) % 1 - 0.5); d = Math.Min(d, Math.Abs(0.5 - q)); }
+                    double br = 0.10 + 0.90 * Math.Exp(-Math.Pow(d * leds / 2.2, 2));
+                    double ang = (double)i / leds * 2 * Math.PI - Math.PI / 2;
+                    float x = c + ring * (float)Math.Cos(ang), y = c + ring * (float)Math.Sin(ang);
+                    int v = (int)(255 * br);
+                    using (var glow = new SolidBrush(Color.FromArgb((int)(70 * br), 255, 255, 255)))
+                        g.FillEllipse(glow, x - dot * 2.4f, y - dot * 2.4f, dot * 4.8f, dot * 4.8f);
+                    using (var br2 = new SolidBrush(Color.FromArgb(v, v, v)))
+                        g.FillEllipse(br2, x - dot, y - dot, dot * 2, dot * 2);
+                }
+                // the mark: ring, tail and three dots, same geometry as assets/logo.svg (256 units)
+                float k = px * 0.36f / 256f, ox = c - 132 * k, oy = c - 125 * k;
+                using (var pen = new Pen(Color.White, 30 * k))
+                    g.DrawEllipse(pen, ox + 52 * k, oy + 40 * k, 160 * k, 160 * k);
+                g.FillPolygon(Brushes.White, new[] { new PointF(ox + 60 * k, oy + 150 * k), new PointF(ox + 112 * k, oy + 194 * k), new PointF(ox + 38 * k, oy + 226 * k) });
+                for (int i = 0; i < 3; i++)
+                {
+                    double t = (phase * 12.5 * 1.4 + i * 0.13) % 1.4;   // dots blink like typing
+                    int a2 = t < 0.25 ? (int)(255 - 170 * Math.Sin(t / 0.25 * Math.PI)) : 255;
+                    using (var db = new SolidBrush(Color.FromArgb(a2, 255, 255, 255)))
+                        g.FillEllipse(db, ox + (81 + i * 36) * k, oy + 105 * k, 30 * k, 30 * k);
+                }
+            }
+            return b;
         }
 
         static void Shortcut(string lnk, string target, string args)

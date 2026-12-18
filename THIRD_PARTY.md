@@ -2,6 +2,8 @@
 
 SayRGB stands on the work of these projects. Thank you.
 
+The parts below keep their own licenses. Everything else in this repository is under the SayRGB Free Gaming License in [LICENSE](LICENSE).
+
 ## lian-li-linux
 
 Protocol knowledge for the Lian Li screens, wired controller and wireless dongle, ported to C#.

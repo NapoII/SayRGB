@@ -1217,6 +1217,7 @@ namespace SayRGB
                     case "stop": return StopCmd();
                     case "run": return Play(Cfg.ToArgs(Cfg.Load()));
                     case "video": return VideoCmd(args);
+                    case "demo": return DemoCmd(args);
                     case "sensors": return SensorsCmd();
                     case "install": return InstallCmd(args);
                     case "uninstall": return UninstallCmd();

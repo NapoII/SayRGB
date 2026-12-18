@@ -1,21 +1,64 @@
-MIT License
+# FREE GAMING !
 
-Copyright (c) 2026 lianlictl contributors
+SayRGB Free Gaming License, version 1.0
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Copyright (c) 2026 NapoII and the SayRGB contributors
+https://github.com/NapoII/SayRGB
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The idea in one line: use it for free, change it for free, but give your changes back and never sell it.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+
+## 1. Words used here
+
+"Software" means everything in this repository: source code, build scripts, UI, documentation and images.
+"You" means any person or organization that uses the Software.
+"Modified Version" means the Software with any change, addition or removal, and anything built from it.
+"Commercial" means anything done for money or for a business advantage: selling, renting, bundling with hardware or paid products, paid services, ads, or use inside a company for its business.
+
+
+## 2. What you may do for free
+
+You may download, build, run and use the Software on your own computers for non commercial purposes.
+
+You may share unchanged copies of the Software for non commercial purposes, as long as this license and the copyright notice stay included.
+
+You may change the Software and make a Modified Version for non commercial purposes, under the conditions in section 3.
+
+
+## 3. Conditions for changes: give back
+
+If you make a Modified Version and publish it, share it with anyone, or upload it anywhere (for example as a fork on GitHub):
+
+a. You keep it public and under this same license, with this file included.
+
+b. You offer your changes back to the original project by opening a pull request at https://github.com/NapoII/SayRGB, with a short description of what you changed. New devices, fixes and new effects are exactly what this project wants.
+
+c. You say clearly that it is a modified version and link to the original project.
+
+Changes you keep only for yourself on your own computer and never share do not need a pull request. Sharing them anyway is welcome.
+
+
+## 4. What you may not do
+
+You may not use the Software or a Modified Version for anything Commercial without written permission from the copyright holder.
+
+You may not sell the Software, a Modified Version, or access to either.
+
+You may not remove or hide this license, the copyright notice or the credits.
+
+
+## 5. Parts made by others
+
+Some parts of the Software are based on work of other projects under their own licenses (see THIRD_PARTY.md). Those parts stay under their original licenses. This license covers everything else.
+
+
+## 6. No warranty
+
+The Software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. It talks directly to hardware. You use it at your own risk. In no event shall the authors or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the Software or the use or other dealings in the Software.
+
+
+## 7. End of the license
+
+If you break these terms, your rights under this license end automatically. They come back if you fix the problem within 30 days after you were told about it.
+
+For commercial use or any question: open an issue at https://github.com/NapoII/SayRGB.
