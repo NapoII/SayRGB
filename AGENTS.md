@@ -1,4 +1,4 @@
-# AGENTS.md
+﻿# AGENTS.md
 
 You are driving **lianlictl**, a small Windows tool that controls Lian Li screens, fans and light, plus RAM and mainboard light through OpenRGB. The user talks, you act. Keep it short and friendly, answer in the user's language.
 
@@ -52,7 +52,7 @@ You are driving **lianlictl**, a small Windows tool that controls Lian Li screen
 | `color` | RRGGBB | color of the spots (or one solid color when `spin` is off) |
 | `spots`, `period`, `width`, `base` | number | number of spots, seconds per turn, spot width in degrees, background light 0..1 |
 | `reverse-pump`, `reverse-fans`, `reverse-radiator` | on | flip a spin direction |
-| `ram-pulse` | name | pulse the OpenRGB device whose name contains this text, for example `Kingston` |
+| `ram-pulse` | names | pulse OpenRGB devices whose name contains one of these texts, separated by `;`, for example `Kingston;ZOTAC` |
 | `argb-pulse` | `zone:leds` | pulse a mainboard ARGB header through OpenRGB, for example `0:120` |
 | `ram-period`, `ram-min` | seconds, 0..1 | pulse speed and lowest brightness, shared by RAM and ARGB |
 | `delay` | seconds | wait after logon before starting |

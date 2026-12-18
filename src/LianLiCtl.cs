@@ -1473,8 +1473,9 @@ namespace LianLiCtl
                 Img.TempBold = ParseD(Arg(a, "--temp-bold", "0"));
                 if (Img.FontPath != null && !File.Exists(Img.FontPath)) { Log.W("Schrift nicht gefunden: " + Img.FontPath); Img.FontPath = null; }
                 if (Flag(a, "--temp")) StartTempReader();
-                if (Arg(a, "--ram-pulse", null) != null)
-                    StartRamPulse(Arg(a, "--ram-pulse", "Kingston"), ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")), 30);
+                if (Arg(a, "--ram-pulse", null) != null) // one or more OpenRGB device names, separated by ;
+                    foreach (var dn in Arg(a, "--ram-pulse", "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
+                        StartRamPulse(dn, ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")), 30);
                 if (Arg(a, "--argb-pulse", null) != null) // z.B. --argb-pulse 0:120  (Zone:LEDs)
                 {
                     var zp = Arg(a, "--argb-pulse", "0:120").Split(':');

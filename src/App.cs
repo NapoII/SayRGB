@@ -215,24 +215,45 @@ namespace LianLiCtl
             return false;
         }
 
-        static int OpenRgbDevices()
+        static readonly string[] OrgbTypes = { "mainboard", "ram", "gpu", "cooler", "ledstrip", "keyboard", "mouse", "mousemat", "headset", "headset stand", "gamepad", "light", "speaker", "virtual", "storage", "case", "microphone", "accessory", "keypad" };
+
+        /// Names and kinds of everything the OpenRGB SDK server offers. null if no server runs.
+        static List<Dictionary<string, object>> OpenRgbList()
         {
             try
             {
                 using (var tc = new System.Net.Sockets.TcpClient())
                 {
                     var ar = tc.BeginConnect("127.0.0.1", 6742, null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(300) || !tc.Connected) return -1;
-                    var s = tc.GetStream(); s.ReadTimeout = 1000;
-                    var h = B.Cat(Encoding.ASCII.GetBytes("ORGB"), BitConverter.GetBytes(0u), BitConverter.GetBytes(0u), BitConverter.GetBytes(0u));
-                    s.Write(h, 0, h.Length);
-                    var r = new byte[20]; int n = 0;
-                    while (n < 20) { int k = s.Read(r, n, 20 - n); if (k <= 0) return -1; n += k; }
-                    return (int)BitConverter.ToUInt32(r, 16);
+                    if (!ar.AsyncWaitHandle.WaitOne(300) || !tc.Connected) return null;
+                    var s = tc.GetStream(); s.ReadTimeout = 2000;
+                    Action<uint, uint> snd = (dev, id) => { var h = B.Cat(Encoding.ASCII.GetBytes("ORGB"), BitConverter.GetBytes(dev), BitConverter.GetBytes(id), BitConverter.GetBytes(0u)); s.Write(h, 0, h.Length); };
+                    Func<byte[]> rcv = () =>
+                    {
+                        var h = new byte[16]; int n = 0;
+                        while (n < 16) { int k = s.Read(h, n, 16 - n); if (k <= 0) throw new IOException(); n += k; }
+                        var b = new byte[BitConverter.ToUInt32(h, 12)]; n = 0;
+                        while (n < b.Length) { int k = s.Read(b, n, b.Length - n); if (k <= 0) throw new IOException(); n += k; }
+                        return b;
+                    };
+                    snd(0, 0);
+                    uint cnt = BitConverter.ToUInt32(rcv(), 0);
+                    var l = new List<Dictionary<string, object>>();
+                    for (uint i = 0; i < cnt; i++)
+                    {
+                        snd(i, 1);
+                        var b = rcv();
+                        int type = BitConverter.ToInt32(b, 4), len = BitConverter.ToUInt16(b, 8);
+                        string name = len > 0 ? Encoding.ASCII.GetString(b, 10, len - 1) : "";
+                        l.Add(new Dictionary<string, object> { { "name", name }, { "kind", type >= 0 && type < OrgbTypes.Length ? OrgbTypes[type] : "device" } });
+                    }
+                    return l;
                 }
             }
-            catch { return -1; }
+            catch { return null; }
         }
+
+        static int OpenRgbDevices() { var l = OpenRgbList(); return l == null ? -1 : l.Count; }
 
         public static Dictionary<string, object> State(bool live)
         {
@@ -241,14 +262,16 @@ namespace LianLiCtl
             st["version"] = Version;
             st["running"] = PlayRunning();
             st["tray"] = TrayRunning();
+            var orgb = OpenRgbList();
             st["devices"] = new Dictionary<string, object>
             {
                 { "pumpLcd", UsbDev.Find(VID_LCD, PID_H2).Count },
                 { "fanLcds", UsbDev.Find(VID_LCD, PID_FLEX).Count },
                 { "fanController", UsbDev.Find(VID_RX, PID_RX).Count },
                 { "wirelessDongle", UsbDev.Find(0x0416, 0x8040).Count },
-                { "openrgbDevices", OpenRgbDevices() }
+                { "openrgbDevices", orgb == null ? -1 : orgb.Count }
             };
+            st["openrgb"] = orgb;
             var sens = new Dictionary<string, object>();
             sens["gpu"] = Sensors.Gpu();
             sens["cpu"] = Sensors.Cpu();
