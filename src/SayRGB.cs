@@ -511,6 +511,47 @@ namespace SayRGB
             return result;
         }
 
+        /// One reading for the pump: big number a bit above center, small label (CPU, GPU, WATER) below, moved sideways by dx for the swipe.
+        public static void DrawReading(Graphics g, int size, string kind, int temp, float dx)
+        {
+            var col = Color.FromArgb(17, 17, 17);
+            string label = kind == "cpu" ? "CPU" : kind == "gpu" ? "GPU" : "WATER";
+            string num = temp > 0 ? temp.ToString() : "?";
+            float up = size * 0.05f;
+            if (FontPath != null)
+            {
+                try
+                {
+                    g.DrawImage(RenderFontText(num, size, TempHeight, TempWidth, col, false), dx, -up, size, size);
+                    Bitmap lb = null;
+                    double bold = TempBold; TempBold = 0;   // the small label stays crisp without the outline
+                    try { lb = RenderFontText(label, size, 0.065, 0.30, col, false); } catch (Exception) { }
+                    finally { TempBold = bold; }
+                    float ly = (float)(size * (TempHeight / 2 + 0.075)) - up;
+                    if (lb != null) { g.DrawImage(lb, dx, ly, size, size); return; }
+                    DrawLabel(g, size, label, dx, size / 2f + ly, col);
+                    return;
+                }
+                catch (Exception e) { Log.W("Schrift: " + e.Message + ", nehme Segoe UI"); FontPath = null; }
+            }
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using (var big = new Font("Segoe UI", size * 0.36f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var br = new SolidBrush(col))
+                g.DrawString(num, big, br, size / 2f + dx, size / 2f - up, sf);
+            DrawLabel(g, size, label, dx, size / 2f + size * 0.17f, col);
+        }
+
+        static void DrawLabel(Graphics g, int size, string label, float dx, float cy, Color col)
+        {
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using (var f = new Font("Segoe UI", size * 0.055f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var br = new SolidBrush(col))
+                g.DrawString(label, f, br, size / 2f + dx, cy, sf);
+        }
+
         /// Temperatur gross mittig zeichnen.
         public static void DrawTemp(Graphics g, int size, int temp, Color color, bool shadow)
         {
@@ -1130,6 +1171,22 @@ namespace SayRGB
                             bmp.Save(args[4], ImageFormat.Png);
                         }
                         return 0;
+                    case "readingpreview": // readingpreview <frame.jpg> <font|-> <out.png> [height width bold]: still and mid swipe, side by side
+                        Img.FontPath = args[2] == "-" ? null : args[2];
+                        if (args.Length > 6) { Img.TempHeight = ParseD(args[4]); Img.TempWidth = ParseD(args[5]); Img.TempBold = ParseD(args[6]); }
+                        {
+                            var src = File.ReadAllBytes(args[1]);
+                            using (var x = Img.Decode(src)) using (var y = Img.Decode(src))
+                            using (var o = new Bitmap(x.Width * 2 + 20, x.Height))
+                            {
+                                int s = x.Width;
+                                using (var g = Graphics.FromImage(x)) Img.DrawReading(g, s, "cpu", 41, 0);
+                                using (var g = Graphics.FromImage(y)) { Img.DrawReading(g, s, "cpu", 41, -0.4f * s); Img.DrawReading(g, s, "gpu", 32, 0.6f * s); }
+                                using (var g = Graphics.FromImage(o)) { g.Clear(Color.Gray); g.DrawImage(x, 0, 0); g.DrawImage(y, s + 20, 0); }
+                                o.Save(args[3], ImageFormat.Png);
+                            }
+                        }
+                        return 0;
                     case "list": return List();
                     case "color": return ColorCmd(args);
                     case "spin": return Spin(args);
@@ -1497,6 +1554,13 @@ namespace SayRGB
                         double hold = double.Parse(Arg(a, "--cycle", "15"), System.Globalization.CultureInfo.InvariantCulture);
                         double fade = double.Parse(Arg(a, "--fade", "1.5"), System.Globalization.CultureInfo.InvariantCulture);
                         cycle = new PumpCycle(frames, alt, fps, hold, fade);
+                        string show = Arg(a, "--temp-show", null);
+                        if (show != null)
+                        {
+                            cycle.Show = show.ToLowerInvariant().Split(';', ',').Select(x => x.Trim()).Where(x => x == "cpu" || x == "gpu" || x == "water").ToArray();
+                            if (cycle.Show.Contains("cpu") || cycle.Show.Contains("gpu")) StartPcTempReader();
+                            Log.W("Pumpe: zeigt " + string.Join(", ", cycle.Show));
+                        }
                         Log.W("Pumpe: Wechsel alle " + hold + " s mit " + alt.Count + " Bildern aus " + altDir + ", Ueberblendung " + fade + " s");
                     }
                     foreach (var p in UsbDev.Find(VID_LCD, PID_H2)) threads.Add(StartPlayer(p, true, "Pumpe", frames, fps, bright, cycle));
@@ -1556,22 +1620,67 @@ namespace SayRGB
                 return x * x * (3 - 2 * x);                 // weich (smoothstep)
             }
 
-            byte[] TempFrame(int i)
+            /// temp-show: which values the B video shows one after another (cpu, gpu, water), each with a small label.
+            /// Empty = old behavior: water temperature only, no label.
+            public string[] Show = new string[0];
+            const double Swipe = 0.6;   // seconds for one swipe between two values
+
+            static int Value(string k)
             {
-                int t = coolant;
-                if (t <= 0) return b[i];
-                if (t != cacheTemp) { tempCache.Clear(); cacheTemp = t; }
-                byte[] f;
-                if (!tempCache.TryGetValue(i, out f))
+                switch (k) { case "cpu": return cpuTemp; case "gpu": return gpuTemp; default: return coolant; }
+            }
+
+            /// which value is shown at frame n, and how far the swipe is (0 = still, 0..1 = moving to the next value)
+            void Slot(long n, out int item, out double swipe)
+            {
+                item = 0; swipe = 0;
+                if (Show.Length < 2) return;
+                double u = (n / fps) % (2 * hold);
+                double tb = u >= hold ? u - hold : u + hold;        // time since B started to fade in
+                double slot = (hold + fade) / Show.Length;
+                item = Math.Min(Show.Length - 1, (int)(tb / slot));
+                double into = tb - (item + 1) * slot + Swipe;          // swipe ends exactly at the slot border
+                if (item < Show.Length - 1 && into > 0) { double x = into / Swipe; swipe = x * x * (3 - 2 * x); }
+            }
+
+            byte[] TempFrame(int i, long n)
+            {
+                if (Show.Length == 0)
                 {
-                    using (var bmp = Img.Decode(b[i]))
+                    int t = coolant;
+                    if (t <= 0) return b[i];
+                    if (t != cacheTemp) { tempCache.Clear(); cacheTemp = t; }
+                    byte[] f;
+                    if (!tempCache.TryGetValue(i, out f))
                     {
-                        using (var g = Graphics.FromImage(bmp)) Img.DrawTemp(g, bmp.Width, t, Color.FromArgb(17, 17, 17), false);
-                        f = Img.EncodeJpeg(bmp, 90);
+                        using (var bmp = Img.Decode(b[i]))
+                        {
+                            using (var g = Graphics.FromImage(bmp)) Img.DrawTemp(g, bmp.Width, t, Color.FromArgb(17, 17, 17), false);
+                            f = Img.EncodeJpeg(bmp, 90);
+                        }
+                        tempCache[i] = f;
                     }
-                    tempCache[i] = f;
+                    return f;
                 }
-                return f;
+                int item; double sw;
+                Slot(n, out item, out sw);
+                int key = Show.Select(Value).Aggregate(17, (h, v) => h * 31 + v);
+                if (key != cacheTemp) { tempCache.Clear(); cacheTemp = key; }
+                byte[] r;
+                int ck = item * 100000 + i;
+                if (sw == 0 && tempCache.TryGetValue(ck, out r)) return r;
+                using (var bmp = Img.Decode(b[i]))
+                {
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        int s = bmp.Width;
+                        Img.DrawReading(g, s, Show[item], Value(Show[item]), (float)(-sw * s));
+                        if (sw > 0) Img.DrawReading(g, s, Show[item + 1], Value(Show[item + 1]), (float)((1 - sw) * s));
+                    }
+                    r = Img.EncodeJpeg(bmp, 90);
+                }
+                if (sw == 0) tempCache[ck] = r;
+                return r;
             }
 
             public byte[] Frame(long n)
@@ -1579,7 +1688,7 @@ namespace SayRGB
                 int i = (int)(n % Math.Min(a.Count, b.Count));
                 double al = Alpha(n);
                 if (al <= 0.001) return a[i];
-                var bf = TempFrame(i);
+                var bf = TempFrame(i, n);
                 if (al >= 0.999) return bf;
                 using (var x = Img.Decode(a[i])) using (var y = Img.Decode(bf))
                 {
@@ -1780,6 +1889,22 @@ namespace SayRGB
         static volatile int coolant = -1;
 
         /// Liest die Wassertemperatur der AIO alle 3 s ueber den Funk-Empfaenger.
+        static volatile int cpuTemp = -1, gpuTemp = -1;
+
+        /// CPU and GPU temperature for the pump screen, every 2 seconds (CPU needs the tray with admin rights)
+        static void StartPcTempReader()
+        {
+            new Thread(() =>
+            {
+                while (true)
+                {
+                    try { var c = Sensors.Cpu(); cpuTemp = c.HasValue ? (int)Math.Round(c.Value) : -1; } catch { cpuTemp = -1; }
+                    try { var g = Sensors.Gpu(); gpuTemp = g.HasValue ? g.Value : -1; } catch { gpuTemp = -1; }
+                    Thread.Sleep(2000);
+                }
+            }) { IsBackground = true }.Start();
+        }
+
         static void StartTempReader()
         {
             var t = new Thread(() =>

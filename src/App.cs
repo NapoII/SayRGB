@@ -36,7 +36,7 @@ namespace SayRGB
         public static class Cfg
         {
             public static string FilePath { get { return Path.Combine(RootDir, "config.ini"); } }
-            static readonly string[] NotForPlay = { "library" };
+            static readonly string[] NotForPlay = { "library", "tray-cpu-color", "tray-gpu-color" };
 
             public static List<KeyValuePair<string, string>> Load()
             {
@@ -665,6 +665,19 @@ namespace SayRGB
             catch { return false; }
         }
 
+        /// tray digit color: tray-cpu-color / tray-gpu-color in config.ini (RRGGBB, or off for plain white or black)
+        static Color TrayColor(string label)
+        {
+            bool light = LightTaskbar();
+            string v = null;
+            try { v = Cfg.Get(Cfg.Load(), label == "CPU" ? "tray-cpu-color" : "tray-gpu-color"); } catch { }
+            if (v == null) v = label == "CPU" ? "6EC8FF" : "7CF29A";
+            byte r, g, b;
+            if (v.Equals("off", StringComparison.OrdinalIgnoreCase) || !ParseColor(v, out r, out g, out b)) return light ? Color.Black : Color.White;
+            if (light) { r = (byte)(r * 0.55); g = (byte)(g * 0.55); b = (byte)(b * 0.55); }   // darker on a light taskbar
+            return Color.FromArgb(r, g, b);
+        }
+
         static void SetIcon(System.Windows.Forms.NotifyIcon ni, string label, double? v, string note)
         {
             var sz = System.Windows.Forms.SystemInformation.SmallIconSize;
@@ -673,14 +686,25 @@ namespace SayRGB
                 using (var g = Graphics.FromImage(bmp))
                 {
                     g.Clear(Color.Transparent);
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                     string t = v.HasValue ? ((int)Math.Round(v.Value)).ToString() : "?";
-                    float px = sz.Height * (t.Length > 2 ? 0.62f : 0.86f);
-                    using (var f = new Font("Segoe UI", px, FontStyle.Bold, GraphicsUnit.Pixel))
-                    using (var br = new SolidBrush(LightTaskbar() ? Color.Black : Color.White))
+                    // digits as a shape scaled into the icon: never wraps or cuts, wide numbers get narrower
+                    using (var gp = new System.Drawing.Drawing2D.GraphicsPath())
+                    using (var br = new SolidBrush(TrayColor(label)))
+                    using (var fam = new FontFamily("Segoe UI"))
                     {
-                        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                        g.DrawString(t, f, br, new RectangleF(-2, 0, sz.Width + 4, sz.Height + 1), sf);
+                        gp.AddString(t, fam, (int)FontStyle.Bold, 100f, PointF.Empty, StringFormat.GenericTypographic);
+                        var r = gp.GetBounds();
+                        float iw = sz.Width, ih = sz.Height, sy = ih * 0.80f / r.Height, sx = sy;
+                        if (r.Width * sx > iw) sx = iw / r.Width;
+                        using (var m = new System.Drawing.Drawing2D.Matrix())
+                        {
+                            m.Translate(iw / 2f, ih / 2f);
+                            m.Scale(sx, sy);
+                            m.Translate(-(r.X + r.Width / 2f), -(r.Y + r.Height / 2f));
+                            gp.Transform(m);
+                        }
+                        g.FillPath(br, gp);
                     }
                 }
                 IntPtr h = bmp.GetHicon();

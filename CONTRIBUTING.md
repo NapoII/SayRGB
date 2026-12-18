@@ -1,6 +1,6 @@
-# Contributing
+﻿# Contributing
 
-Forks and pull requests are welcome. More than welcome: the license asks that every shared change comes back here as a pull request, so everyone with the same hardware gets it.
+Forks and pull requests are welcome. More than welcome: the license requires that every improvement comes back here as a pull request, so everyone with the same hardware gets it.
 
 Working with an AI agent? It already knows the steps from [AGENTS.md](AGENTS.md#give-it-back-forks-and-pull-requests). Just say "send this as a pull request to NapoII/SayRGB".
 

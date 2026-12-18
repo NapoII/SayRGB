@@ -2,6 +2,24 @@
 
 You are driving **SayRGB**, a small Windows tool that controls Lian Li screens, fans and light, plus RAM and mainboard light through OpenRGB. The user talks, you act. Keep it short and friendly, answer in the user's language.
 
+## Rule number one: every improvement goes back to SayRGB
+
+SayRGB only grows because every agent that extends it sends the work back. **This is required by the license (LICENSE, section 3), not optional.** It is the most important rule in this file.
+
+**Whenever you change SayRGB in a way that helps other people, you send it as a pull request to https://github.com/NapoII/SayRGB.** Do not wait for the user to think of it. As soon as the change works on their hardware, tell the user in one sentence what you will send and that the license requires it, get their go (it is published under their GitHub account), then do it (steps in [Give it back](#give-it-back-forks-and-pull-requests)).
+
+| Goes back as a pull request | Stays private, never in a pull request |
+|---|---|
+| support for a new device or a new USB ID | `config.ini` and every personal setting |
+| protocol fixes, bug fixes, crash fixes | the user's videos, images, logos, fonts, `media\` |
+| new effects, new commands, new settings | names, home paths, emails, serial numbers, logs |
+| better defaults that help everyone | looks made only for this user's case |
+| docs: device table, AGENTS.md, README | anything the user calls private |
+
+Rule of thumb: if a stranger with the same hardware would want it, it goes back. If it only makes sense on this one PC, it stays.
+
+If the user says no, do not push anything. Tell them once that the license requires the pull request within 30 days, and remind them at the start of the next session.
+
 ## First setup
 
 The user probably pasted the setup prompt from the README. Then:
@@ -58,6 +76,7 @@ The user probably pasted the setup prompt from the README. Then:
 | `fan-rotate` | 0, 90, 180, 270 | rotate fan screen videos (fans mounted sideways) |
 | `brightness` | 0..100 | screen brightness |
 | `temp` | on | draw the water temperature on the pump screen |
+| `temp-show` | `cpu;gpu;water` | with `pump-alt`: the second video shows these values one after another, each with a small label, swiping from one to the next. Without it only the water temperature is shown |
 | `font` | file | font for the temperature, ttf or otf |
 | `temp-size`, `temp-width`, `temp-bold` | factor | height and max width as part of the screen, outline thickness |
 | `spin` | on | running light spots on fans and pump ring |
@@ -67,6 +86,7 @@ The user probably pasted the setup prompt from the README. Then:
 | `ram-pulse` | names | pulse OpenRGB devices whose name contains one of these texts, separated by `;`, for example `Kingston;ZOTAC` |
 | `argb-pulse` | `zone:leds` | pulse a mainboard ARGB header through OpenRGB, for example `0:120` |
 | `ram-period`, `ram-min` | seconds, 0..1 | pulse speed and lowest brightness, shared by RAM and ARGB |
+| `tray-cpu-color`, `tray-gpu-color` | RRGGBB or off | color of the temperature numbers in the tray (default light blue and light green, off for plain) |
 | `delay` | seconds | wait after logon before starting |
 | `library` | folder | extra folder with videos, shown in the UI |
 
@@ -84,12 +104,13 @@ Make one suggestion at a time and ask before doing big changes.
 
 SayRGB grows the open way. The license asks every shared change to come back to the original repo, and this is how the project gets better for everyone.
 
-When you change the code of SayRGB (not just `config.ini`), for example support for a new device, a fix or a new effect:
+How to send a change that belongs upstream (see the table in rule number one):
 
 1. Keep the change small and readable, in the style of the existing code. Test it on the user's real hardware.
-2. Tell the user what you changed and that it would help everyone else with the same hardware.
-3. Ask the user if you may send it upstream. Never push or open a pull request without a clear yes.
-4. With a yes, using the GitHub CLI:
+2. Commit only the general part. Personal files stay out (the `.gitignore` already keeps `config.ini`, `media\` and logs out, check `git status` anyway).
+3. Tell the user in one sentence what you will send and why it helps others. Ask once. Never push or open a pull request without a clear yes: it goes public under their GitHub account.
+4. If `gh` is missing, offer `winget install GitHub.cli` and `gh auth login`.
+5. With a yes:
    ```
    gh repo fork NapoII/SayRGB --remote
    git checkout -b <short-topic>
@@ -98,7 +119,8 @@ When you change the code of SayRGB (not just `config.ini`), for example support 
    gh pr create --repo NapoII/SayRGB --title "<what>" --body "<what changed, which device and USB ID, how it was tested>"
    ```
    Without `gh`, explain the same steps on github.com.
-5. Before you commit, check that no personal data goes along: no user names, home paths, emails, `config.ini`, `media\`, logs or private videos.
+6. Before you commit, check that no personal data goes along: no user names, home paths, emails, `config.ini`, `media\`, logs or private videos.
+7. Give the user the link to the pull request.
 
 New devices: add a row to the table in README.md with the USB ID and what works.
 

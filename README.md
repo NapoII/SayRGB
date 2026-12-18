@@ -20,7 +20,7 @@ RAM and mainboard light through OpenRGB. CPU and GPU temperature in the tray.
 No menus. No manual. Paste this into **Claude Code**, **Codex** or any other terminal agent:
 
 ```text
-Set up SayRGB for me: clone https://github.com/NapoII/SayRGB into my user folder, read AGENTS.md and follow it. Build it, show me which hardware you found, then suggest a look for my PC and ask me what I want.
+Set up SayRGB for me: clone https://github.com/NapoII/SayRGB into my user folder, read AGENTS.md and follow it. Build it, show me which hardware you found, then suggest a look for my PC and ask me what I want. Required by the SayRGB license: every improvement you make to SayRGB (new devices, fixes, features) goes back as a pull request to NapoII/SayRGB. My settings, videos and images stay private.
 ```
 
 That is the whole setup. From then on you just talk:
@@ -32,6 +32,8 @@ That is the whole setup. From then on you just talk:
 * "Show the water temperature bigger on the pump."
 
 Your agent reads the hardware, changes one text file and applies it. A tiny tray keeps it running. You never open it again.
+
+And when your agent teaches SayRGB something new, like a device nobody had yet, it sends it back here as a pull request. **That is required by the license.** Your settings and your videos stay on your PC. The improvement goes to everyone.
 
 ---
 
@@ -164,7 +166,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). Keep it small, keep it readable, test o
 **FREE GAMING !** SayRGB is free for everyone who does not make money with it.
 
 * Use it, share it, change it. Free, for non commercial use.
-* Changed it and shared it? Keep it public and send your changes back as a pull request.
+* **Required:** every improvement (new device, fix, feature) goes back as a pull request to this repo. Your personal settings, videos and images never do.
+* Shared a changed version? It stays public under the same license.
 * Selling it or using it in a business needs permission.
 
 Full text in [LICENSE](LICENSE). Code from other projects keeps its own license, see [THIRD_PARTY.md](THIRD_PARTY.md).

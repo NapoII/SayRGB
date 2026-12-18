@@ -5,7 +5,7 @@ SayRGB Free Gaming License, version 1.0
 Copyright (c) 2026 NapoII and the SayRGB contributors
 https://github.com/NapoII/SayRGB
 
-The idea in one line: use it for free, change it for free, but give your changes back and never sell it.
+The idea in one line: use it for free, change it for free, but every improvement must come back and nobody sells it.
 
 
 ## 1. Words used here
@@ -13,6 +13,8 @@ The idea in one line: use it for free, change it for free, but give your changes
 "Software" means everything in this repository: source code, build scripts, UI, documentation and images.
 "You" means any person or organization that uses the Software.
 "Modified Version" means the Software with any change, addition or removal, and anything built from it.
+"Improvement" means any change to the Software that is useful beyond one single computer: support for a new device or USB ID, protocol knowledge, bug fixes, new effects, commands or settings, and better documentation.
+"Personal Data" means everything that belongs only to one user: settings (config.ini), videos, images, logos, fonts, media folders, logs, names, paths and anything else that identifies a person or their computer.
 "Commercial" means anything done for money or for a business advantage: selling, renting, bundling with hardware or paid products, paid services, ads, or use inside a company for its business.
 
 
@@ -25,17 +27,19 @@ You may share unchanged copies of the Software for non commercial purposes, as l
 You may change the Software and make a Modified Version for non commercial purposes, under the conditions in section 3.
 
 
-## 3. Conditions for changes: give back
+## 3. Duty to give back (required)
 
-If you make a Modified Version and publish it, share it with anyone, or upload it anywhere (for example as a fork on GitHub):
+Giving back is a condition of this license, not a wish.
 
-a. You keep it public and under this same license, with this file included.
+a. **Every Improvement must be sent back.** Whoever makes an Improvement, by hand or with the help of an AI agent, must open a pull request with it at https://github.com/NapoII/SayRGB within 30 days after it works, with a short description of what it does and how it was tested. This applies whether or not the Modified Version is ever shared.
 
-b. You offer your changes back to the original project by opening a pull request at https://github.com/NapoII/SayRGB, with a short description of what you changed. New devices, fixes and new effects are exactly what this project wants.
+b. **Personal Data is never part of it.** Settings, videos, images, logos, fonts, logs and anything that identifies a person stay private and must not be sent. Only the Improvement itself goes back.
 
-c. You say clearly that it is a modified version and link to the original project.
+c. **AI agents** that change the Software on behalf of a user must follow AGENTS.md: tell the user about every Improvement, explain that the license requires the pull request, and open it under the user's account once the user agrees. The user stays responsible for meeting this duty.
 
-Changes you keep only for yourself on your own computer and never share do not need a pull request. Sharing them anyway is welcome.
+d. **Shared versions stay open.** If you publish or share a Modified Version anywhere (for example as a fork on GitHub), it stays public and under this same license, with this file included, and it says clearly that it is a modified version with a link to the original project.
+
+e. The copyright holder may merge, change or decline any pull request. A declined pull request still counts as given back.
 
 
 ## 4. What you may not do
@@ -45,6 +49,8 @@ You may not use the Software or a Modified Version for anything Commercial witho
 You may not sell the Software, a Modified Version, or access to either.
 
 You may not remove or hide this license, the copyright notice or the credits.
+
+You may not keep Improvements to yourself (see section 3).
 
 
 ## 5. Parts made by others
