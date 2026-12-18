@@ -1,0 +1,11 @@
+# build output
+bin/
+*.exe
+*.pdb
+
+# your own setup stays on your machine
+config.ini
+config.*.ini
+!config.example.ini
+media/
+*.log
