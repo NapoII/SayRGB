@@ -54,8 +54,8 @@ Your device is missing? Open an issue with its USB ID. Most Lian Li gear speaks 
 ## Start
 
 ```powershell
-git clone https://github.com/YOURNAME/sayrgb
-cd sayrgb
+git clone https://github.com/NapoII/SayRGB
+cd SayRGB
 powershell -ExecutionPolicy Bypass -File build.ps1
 copy config.example.ini config.ini
 bin\sayrgb.exe status
