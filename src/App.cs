@@ -560,8 +560,18 @@ namespace SayRGB
         {
             if (Flag(a, "--admin"))
             {
-                string tr = "\\\"" + TrayExe + "\\\"";
-                var psi = new ProcessStartInfo("schtasks.exe", "/Create /F /TN SayRGB /SC ONLOGON /RL HIGHEST /DELAY 0000:10 /TR \"" + tr + "\"") { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
+                // Register-ScheduledTask instead of schtasks: schtasks leaves the Windows default of 72 hours,
+                // after which the tray would be stopped, and does not start on battery
+                string user = Environment.UserDomainName + "\\" + Environment.UserName;
+                string ps = string.Join("; ", new[] {
+                    "$a = New-ScheduledTaskAction -Execute '" + TrayExe.Replace("'", "''") + "' -WorkingDirectory '" + BinDir.Replace("'", "''") + "'",
+                    "$t = New-ScheduledTaskTrigger -AtLogOn -User '" + user.Replace("'", "''") + "'",
+                    "$t.Delay = 'PT10S'",
+                    "$p = New-ScheduledTaskPrincipal -UserId '" + user.Replace("'", "''") + "' -LogonType Interactive -RunLevel Highest",
+                    "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew",
+                    "Register-ScheduledTask -TaskName SayRGB -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null" });
+                string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(ps));
+                var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + enc) { Verb = "runas", UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
                 try { using (var p = Process.Start(psi)) p.WaitForExit(); }
                 catch { Console.WriteLine("admin rights were not granted"); return 1; }
                 if (File.Exists(StartupLink)) File.Delete(StartupLink);
