@@ -9,6 +9,12 @@
 Lian Li screens, fans and light on Windows. Without L-Connect.<br>
 RAM and mainboard light through OpenRGB. CPU and GPU temperature in the tray.
 
+[![build](https://github.com/NapoII/SayRGB/actions/workflows/build.yml/badge.svg)](https://github.com/NapoII/SayRGB/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/NapoII/SayRGB?color=050505&label=release)](https://github.com/NapoII/SayRGB/releases/latest)
+[![license](https://img.shields.io/badge/license-Free%20Gaming-050505)](LICENSE)
+[![windows](https://img.shields.io/badge/Windows-10%20%7C%2011-050505)](#what-you-need)
+[![agent](https://img.shields.io/badge/agent-Claude%20Code%20%7C%20Codex-050505)](#let-your-agent-do-the-work)
+
 <img src="assets/demo.gif" width="860" alt="You say it, SayRGB does it">
 
 </div>
@@ -92,9 +98,15 @@ Only if you want more:
 
 Your agent installs these when you ask for the feature.
 
+## Download
+
+No agent, no build: get the zip from [Releases](https://github.com/NapoII/SayRGB/releases/latest), unzip it anywhere, close L-Connect and start `bin\sayrgb-tray.exe`. The demo plays right away. Run `bin\sayrgb.exe install` once to start it at logon.
+
+Windows SmartScreen may warn the first time because the program is not signed. The zip is built by GitHub Actions from this exact source, with a SHA256 checksum next to it.
+
 ## Manual start
 
-If you prefer to type yourself:
+If you prefer to build and type yourself:
 
 ```powershell
 git clone https://github.com/NapoII/SayRGB

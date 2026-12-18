@@ -1,0 +1,29 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+      - name: Self test (compression and protocol header, no hardware needed)
+        shell: powershell
+        run: |
+          bin\sayrgb.exe selftest
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Demo animation was drawn
+        shell: powershell
+        run: |
+          $n = (Get-ChildItem media\sayrgb\pump-480\*.jpg).Count
+          "demo frames: $n"
+          if ($n -lt 300) { exit 1 }

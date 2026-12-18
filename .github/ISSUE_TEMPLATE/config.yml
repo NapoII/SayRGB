@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Let your agent fix it
+    url: https://github.com/NapoII/SayRGB#make-it-better
+    about: Most new devices and fixes are one sentence to your AI agent. It sends the pull request for you.

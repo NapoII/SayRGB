@@ -593,6 +593,18 @@ namespace SayRGB
 
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
 
+        /// first start from a download: create config.ini and the demo animation, so the screens show something right away
+        static void FirstRun()
+        {
+            try
+            {
+                string ex = Path.Combine(RootDir, "config.example.ini");
+                if (!File.Exists(Cfg.FilePath) && File.Exists(ex)) File.Copy(ex, Cfg.FilePath);
+                DemoCmd(new string[0]);
+            }
+            catch (Exception e) { Log.W("first run: " + e.Message); }
+        }
+
         static int TrayMain(string[] args)
         {
             int wait = Array.IndexOf(args, "--wait");
@@ -606,6 +618,7 @@ namespace SayRGB
             {
                 if (!created) { if (Flag(args, "--ui")) Signal("Local\\SayRGBUi"); return 0; }
                 System.Windows.Forms.Application.EnableVisualStyles();
+                FirstRun();
                 var apply = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBApply");
                 var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBQuit");
                 var ui = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\SayRGBUi");

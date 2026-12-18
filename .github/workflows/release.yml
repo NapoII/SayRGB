@@ -1,0 +1,47 @@
+name: release
+
+# Push a tag like v1.2.0 and this builds SayRGB and attaches a ready to run zip to the GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File build.ps1
+          bin\sayrgb.exe selftest
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Package
+        shell: powershell
+        run: |
+          $v = '${{ github.ref_name }}'
+          $out = "SayRGB-$v-windows-x64"
+          New-Item -ItemType Directory $out | Out-Null
+          Copy-Item bin, src, ui, assets, build.ps1, config.example.ini, README.md, AGENTS.md, CLAUDE.md, CONTRIBUTING.md, CHANGELOG.md, LICENSE, THIRD_PARTY.md, SECURITY.md -Destination $out -Recurse
+          Remove-Item "$out\assets\demo.gif"
+          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip"
+          (Get-FileHash "$out.zip" -Algorithm SHA256).Hash + "  $out.zip" | Out-File -Encoding ascii "$out.zip.sha256"
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ github.ref_name }}'
+          $notes = "release-notes.md"
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## $([regex]::Escape($v.TrimStart('v')))" | Select-Object -First 1).LineNumber
+          if ($start) {
+            $rest = $lines[$start..($lines.Count - 1)]
+            $end = ($rest | Select-String -Pattern '^## ' | Select-Object -First 1).LineNumber
+            if ($end) { $rest = $rest[0..($end - 2)] }
+            $rest | Out-File -Encoding utf8 $notes
+          } else { "SayRGB $v" | Out-File -Encoding utf8 $notes }
+          gh release create $v "SayRGB-$v-windows-x64.zip" "SayRGB-$v-windows-x64.zip.sha256" --title "SayRGB $v" --notes-file $notes
