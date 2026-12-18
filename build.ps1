@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force $bin | Out-Null
 
 $src  = @("$root\src\SayRGB.cs", "$root\src\App.cs")
 $refs = @('System.Drawing.dll', 'System.Web.Extensions.dll', 'System.Xaml.dll', "$wpf\PresentationCore.dll", "$wpf\WindowsBase.dll")
-$common = @('/nologo', '/optimize', '/platform:x64', '/nowarn:618') + ($refs | ForEach-Object { "/r:$_" })
+$common = @('/nologo', '/optimize', '/platform:x64', '/nowarn:618', "/win32icon:$root\assets\icon.ico") + ($refs | ForEach-Object { "/r:$_" })
 
 # command line tool for you and your agent
 & $csc @common /target:exe "/out:$bin\sayrgb.exe" @src

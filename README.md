@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.svg" width="112" alt="SayRGB logo">
+
 # SayRGB
 
 **Say what you want. Your PC glows.**

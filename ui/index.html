@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SayRGB</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='58' fill='%23050505'/%3E%3Ccircle cx='132' cy='120' r='80' fill='none' stroke='%23fff' stroke-width='30'/%3E%3Cg fill='%23fff'%3E%3Cpath d='M60 150 112 194 38 226Z'/%3E%3Ccircle cx='96' cy='120' r='15'/%3E%3Ccircle cx='132' cy='120' r='15'/%3E%3Ccircle cx='168' cy='120' r='15'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 @font-face{font-family:Archivo;font-weight:800;src:url(/fonts/archivo-800.woff2) format('woff2')}
 @font-face{font-family:'Space Grotesk';font-weight:400;src:url(/fonts/space-grotesk-400.woff2) format('woff2')}
@@ -27,7 +28,10 @@ button{font:inherit;color:inherit}
 .top{position:fixed;inset:0 0 auto 0;z-index:50;mix-blend-mode:difference;color:#fff;pointer-events:none}
 .top .wrap{display:flex;align-items:center;height:68px;gap:24px}
 .top a{pointer-events:auto}
-.brand{font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:-.03em;color:inherit;text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:-.03em;color:inherit;text-decoration:none}
+.mark{width:30px;height:30px}
+.mark g circle{animation:dot 1.4s ease-in-out infinite}.mark g circle:nth-child(2){animation-delay:.18s}.mark g circle:nth-child(3){animation-delay:.36s}
+@keyframes dot{0%,60%,100%{opacity:1}30%{opacity:.25}}
 .top nav{display:flex;gap:28px;margin-left:auto;font-size:.88rem}
 .top nav a{color:inherit;text-decoration:none;opacity:.6;transition:opacity .2s}.top nav a:hover{opacity:1}
 
@@ -134,7 +138,7 @@ button{font:inherit;color:inherit}
 <div class="blob" id="blob"></div>
 
 <header class="top"><div class="wrap">
-  <a class="brand" href="#">SayRGB</a>
+  <a class="brand" href="#"><svg class="mark" viewBox="0 0 256 256" aria-hidden="true"><circle cx="132" cy="120" r="80" fill="none" stroke="currentColor" stroke-width="30"/><path d="M60 150 112 194 38 226Z" fill="currentColor"/><g fill="currentColor"><circle cx="96" cy="120" r="15"/><circle cx="132" cy="120" r="15"/><circle cx="168" cy="120" r="15"/></g></svg>SayRGB</a>
   <nav><a href="#now">Now</a><a href="#say">Say it</a><a href="#why">Why</a></nav>
 </div></header>
 
@@ -251,35 +255,58 @@ const RAM=[];const ram=$('#ram');
  const gl=mk(g,'g',{filter:'url(#glow)'}),ld=mk(g,'g',{});
  for(let i=0;i<7;i++){const y=4+i*6;RAM.push({a:mk(ld,'rect',{x:7,y,width:30,height:3.6,rx:1.5}),b:mk(gl,'rect',{x:3,y:y-3,width:38,height:10,rx:4,opacity:0}),i})}});
 
-const OFF=[28,28,28],W=[255,255,255],BLUE=[40,110,255],RED=[255,38,58];
-const st={ring:{c:OFF,m:'idle'},ram:{c:OFF,m:'idle'},fan:{c:OFF,m:'idle'},screen:'logo'};
+const COL={white:[255,255,255],blue:[40,110,255],red:[255,38,58],green:[40,230,110],purple:[150,70,255],orange:[255,130,20],cyan:[20,220,255],pink:[255,70,190],yellow:[255,210,30]};
+/* every part keeps its state until a new command changes it; colors blend over instead of jumping */
+const part=(c,m)=>({c:c.slice(),to:c.slice(),m});
+const st={ring:part(COL.white,'spin'),ram:part(COL.white,'pulse'),fan:part(COL.white,'spin'),speed:1};
 const shade=(c,b)=>`rgb(${c.map(v=>Math.round(v*b)).join(',')})`;
-function paint(leds,c,m,t,n,speed,spots){leds.forEach((l,i)=>{let b;
- if(m==='idle')b=1;else if(m==='spin'){const p=(i/n+t*speed)%1;let d=1;for(let s=0;s<spots;s++){const q=Math.abs(((p+s/spots)%1+1)%1-.5);d=Math.min(d,Math.abs(.5-q))}b=.12+.88*Math.exp(-Math.pow(d*n/2.2,2))}
- else if(m==='pulse')b=.18+.82*(.5-.5*Math.cos(t*Math.PI*2/1.8+(l.i||0)*.35));else b=1;
- l.a.setAttribute('fill',shade(c,m==='idle'?1:b));l.b.setAttribute('fill',shade(c,1));l.b.setAttribute('opacity',m==='idle'?0:(b*.75).toFixed(2))})}
+const hue=h=>{const f=n=>{const k=(n+h*12)%12;return 255*(.5-.5*Math.max(-1,Math.min(k-3,9-k,1)))};return[f(0),f(8),f(4)]};
+function paint(leds,p,t,n,speed,spots){leds.forEach((l,i)=>{let b,c=p.c;
+ if(p.m==='spin'){const q0=(i/n+t*speed)%1;let d=1;for(let s=0;s<spots;s++){const q=Math.abs(((q0+s/spots)%1+1)%1-.5);d=Math.min(d,Math.abs(.5-q))}b=.12+.88*Math.exp(-Math.pow(d*n/2.2,2))}
+ else if(p.m==='pulse')b=.18+.82*(.5-.5*Math.cos(t*st.speed*Math.PI*2/1.8+(l.i||0)*.35));
+ else if(p.m==='rainbow'){c=hue(((i/n)+t*.12*st.speed)%1);b=1}else b=1;
+ l.a.setAttribute('fill',shade(c,b));l.b.setAttribute('fill',shade(c,1));l.b.setAttribute('opacity',(b*.75).toFixed(2))})}
 let fanAng=0,last=performance.now();
-function frame(now){const t=now/1000,dt=(now-last)/1000;last=now;
- paint(RING,st.ring.c,st.ring.m,t,RING.length,-.22,3);paint(FAN,st.fan.c,st.fan.m,t,FAN.length,-.12,2);paint(RAM,st.ram.c,st.ram.m,t,7,0,1);
+function blend(p,dt){const k=Math.min(1,dt*3.5);for(let j=0;j<3;j++)p.c[j]+=(p.to[j]-p.c[j])*k}
+function frame(now){const t=now/1000,dt=Math.min(.1,(now-last)/1000);last=now;
+ blend(st.ring,dt);blend(st.ram,dt);blend(st.fan,dt);
+ paint(RING,st.ring,t,RING.length,-.22*st.speed,3);paint(FAN,st.fan,t,FAN.length,-.12*st.speed,2);paint(RAM,st.ram,t,7,0,1);
  fanAng=(fanAng+dt*(st.fan.m==='spin'?220:520))%360;blades.setAttribute('transform',`rotate(${fanAng})`);
  $('#scrRing').setAttribute('transform',`rotate(${(t*14)%360})`);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 function screen(s){$('#logo').style.transition=$('#tempScr').style.transition='opacity .6s';$('#logo').setAttribute('opacity',s==='logo'?1:0);$('#tempScr').setAttribute('opacity',s==='temp'?1:0)}
 
 /* ---------- you say, it happens ---------- */
-const script=[
- {say:'Pump ring in blue.',reply:'pump ring: blue, spinning',act:()=>st.ring={c:BLUE,m:'spin'}},
- {say:'My RAM in red. Pulse it.',reply:'ram: red pulse, 1.8 s',act:()=>st.ram={c:RED,m:'pulse'}},
- {say:'Fan white and slow.',reply:'fan: white spin, slow',act:()=>st.fan={c:W,m:'spin'}},
- {say:'Show my water temp on the pump.',reply:'pump screen: water temperature',act:()=>screen('temp')},
- {say:'Now everything white.',reply:'all: white',act:()=>{st.ring={c:W,m:'spin'};st.ram={c:W,m:'pulse'};st.fan={c:W,m:'spin'};screen('logo')}}];
-(async function talk(){const tt=$('#tt'),rp=$('#reply');
- while(true){st.ring={c:OFF,m:'idle'};st.ram={c:OFF,m:'idle'};st.fan={c:OFF,m:'idle'};screen('logo');
-  for(const s of script){rp.classList.remove('show');await sleep(500);
-   for(const ch of s.say){tt.textContent+=ch;await sleep(38+Math.random()*55)}
-   await sleep(380);rp.innerHTML='<b>done.</b> '+esc(s.reply);rp.classList.add('show');s.act();await sleep(2900);
-   while(tt.textContent.length){tt.textContent=tt.textContent.slice(0,-1);await sleep(14)}}
-  await sleep(800)}})();
+/* a pool of 40 commands, drawn in random order, nothing ever resets */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const NAMES={ring:['Pump ring','My AIO ring','The pump ring'],ram:['My RAM','RAM','The RAM sticks'],fan:['The fan','My case fan','Fan']};
+const MODE={spin:['spinning','let it spin','in a circle'],pulse:['pulse it','breathing','slow pulse'],solid:['solid','steady','no effects']};
+const set=(k,c,m)=>{st[k].to=COL[c].slice();if(m)st[k].m=m};
+function makePool(){const pool=[],keys=['ring','ram','fan'],cols=Object.keys(COL);
+ const specials=[
+  {say:'Show my water temp on the pump.',reply:'pump screen: water temperature',act:()=>screen('temp')},
+  {say:'Logo back on the pump screen.',reply:'pump screen: logo',act:()=>screen('logo')},
+  {say:'Everything white.',reply:'all parts: white',act:()=>keys.forEach(k=>set(k,'white'))},
+  {say:'Rainbow on the fan.',reply:'fan: rainbow',act:()=>st.fan.m='rainbow'},
+  {say:'Pump ring rainbow, please.',reply:'pump ring: rainbow',act:()=>st.ring.m='rainbow'},
+  {say:'Make it all a bit faster.',reply:'speed: x1.6',act:()=>st.speed=1.6},
+  {say:'Slow everything down.',reply:'speed: x0.6',act:()=>st.speed=.6},
+  {say:'Normal speed again.',reply:'speed: x1',act:()=>st.speed=1}];
+ for(const c of ['blue','red','purple','cyan','green','orange'])specials.push({say:`Everything ${c}.`,reply:`all parts: ${c}`,act:()=>keys.forEach(k=>{set(k,c);if(st[k].m==='rainbow')st[k].m=k==='ram'?'pulse':'spin'})});
+ pool.push(...specials);
+ while(pool.length<40){const k=pick(keys),c=pick(cols.filter(x=>x!=='white')),m=pick(Object.keys(MODE)),n=pick(NAMES[k]),w=pick(MODE[m]);
+  const keep=Math.random()<.3,lo=n.replace(/^(My|The) /,x=>x.toLowerCase());
+  const say=keep?`${n} in ${c}.`:pick([`${n} ${c}, ${w}.`,`Make ${lo} ${c}. ${w[0].toUpperCase()+w.slice(1)}.`]);
+  if(pool.some(p=>p.say===say))continue;
+  pool.push({say,reply:`${k==='ring'?'pump ring':k}: ${c}${keep?'':', '+m}`,act:()=>set(k,c,keep?null:m)})}
+ return pool}
+const POOL=makePool();
+function* order(){let lastSay='';while(true){const a=POOL.slice().sort(()=>Math.random()-.5);if(a[0].say===lastSay)a.push(a.shift());for(const s of a){lastSay=s.say;yield s}}}
+(async function talk(){const tt=$('#tt'),rp=$('#reply'),q=order();
+ for(const s of q){rp.classList.remove('show');await sleep(400);
+  for(const ch of s.say){tt.textContent+=ch;await sleep(34+Math.random()*50)}
+  await sleep(320);rp.innerHTML='<b>done.</b> '+esc(s.reply);rp.classList.add('show');s.act();await sleep(2700);
+  while(tt.textContent.length){tt.textContent=tt.textContent.slice(0,-1);await sleep(12)}}})();
 
 /* ---------- status from the tray ---------- */
 function nice(dir){if(!dir)return'';const p=dir.split(/[\\/]/).filter(Boolean);let n=p.length>1&&/^(pump-480|fan-400|pumpe-480|luefter-400)$/i.test(p[p.length-1])?p[p.length-2]:p[p.length-1];return n.replace(/^\d+[_ ]/,'').replace(/[_-]+/g,' ')}
