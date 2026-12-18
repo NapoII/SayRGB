@@ -89,6 +89,13 @@ button{font:inherit;color:inherit}
 .sw.solid{background:var(--c)}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes breath{0%,100%{opacity:.25}50%{opacity:1}}
+.fanpct{font-family:var(--display);font-weight:800;letter-spacing:-.04em;font-size:3.4rem;line-height:1;margin:22px 0 6px;font-variant-numeric:tabular-nums}
+.fanpct small{font-size:.4em;letter-spacing:0;opacity:.55}
+.fanrows{font-size:.85rem;line-height:1.7}.fanrows span{opacity:.55}
+.fanbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.fanbtns button{border:1px solid currentColor;border-radius:30px;background:transparent;padding:5px 11px;font-size:.78rem;cursor:pointer;opacity:.6;transition:opacity .2s}
+.fanbtns button:hover{opacity:1}.fanbtns button.on{opacity:1;font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
+.tile.fan{grid-column:span 6}
 .empty{border:1px solid #050505;padding:clamp(30px,6vw,70px);display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
 .empty h3{font-family:var(--display);font-weight:800;letter-spacing:-.04em;font-size:clamp(2rem,4.4vw,3.4rem);line-height:.95;margin:0}
 .empty p{color:var(--mut);margin:16px 0 0}
@@ -316,7 +323,18 @@ const POOL=makePool();function* order(){let lastSay='';while(true){const a=POOL.
 function nice(dir){if(!dir)return'';const p=dir.split(/[\\/]/).filter(Boolean);let n=p.length>1&&/^(pump-480|fan-400|pumpe-480|luefter-400)$/i.test(p[p.length-1])?p[p.length-2]:p[p.length-1];return n.replace(/^\d+[_ ]/,'').replace(/[_-]+/g,' ')}
 function disc(dir){if(!dir)return'<div class="disc none">no video</div>';return`<div class="disc"><img data-dir="${esc(dir)}" src="/api/thumb?dir=${encodeURIComponent(dir)}&f=0" alt=""></div>`}
 setInterval(()=>document.querySelectorAll('.disc img').forEach(img=>{img._f=((img._f||0)+42)%1000;img.src='/api/thumb?dir='+encodeURIComponent(img.dataset.dir)+'&f='+img._f}),120);
-const configured=c=>['pump','fans','spin','color','ram-pulse','argb-pulse'].some(k=>on(c[k]));
+const configured=c=>['pump','fans','spin','color','ram-pulse','argb-pulse','fan-curve'].some(k=>on(c[k]));
+/* fan speed tile: profile buttons switch live, numbers update every 3 s without rebuilding the page */
+function fanTile(cls){const f=S.fan;if(!f||(!S.devices.wirelessDongle&&!(f.groups||[]).length))return'';
+ const btns=f.presets.concat([{id:'off',name:'Off'}]).map(p=>`<button data-fan="${p.id}" title="${esc(p.curve?'water '+p.curve.replace(/;/g,'  ').replace(/:/g,' °C = ')+' %':'SayRGB hands the fans back, wireless fans then run at factory speed')}">${esc(p.name)}</button>`).join('');
+ return`<div class="tile fan${cls}"><span class="label">Fan speed</span><h3 id="fanName"></h3><div class="fanpct" id="fanPct"></div><div class="fanrows" id="fanRows"></div><div class="val"><span>follows</span> ${esc(f.source)} <span>temperature</span><div class="fanbtns">${btns}</div></div></div>`}
+function fanLive(){const f=S.fan;if(!f||!$('#fanPct'))return;
+ const p=f.presets.find(x=>x.id===f.preset);$('#fanName').textContent=f.preset==='off'?'Off':f.preset==='custom'?'Custom':p.name;
+ $('#fanPct').innerHTML=f.percent!=null?f.percent+'<small> %</small>':f.preset==='off'?'<small>factory</small>':'<small>..</small>';
+ $('#fanRows').innerHTML=(f.groups||[]).map(g=>`${esc(g.name)} <span>·</span> <b>${g.rpm}</b> <span>rpm</span>`).join('<br>')||'<span>no wireless fans found</span>';
+ document.querySelectorAll('[data-fan]').forEach(b=>b.classList.toggle('on',b.dataset.fan===f.preset))}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fan]');if(!b)return;
+ try{await fetch('/api/fan',{method:'POST',headers:{'X-SayRGB':'1','Content-Type':'application/json'},body:JSON.stringify({preset:b.dataset.fan})});toast('Fans: '+b.textContent);S.fan.preset=b.dataset.fan;fanLive();setTimeout(load,1200)}catch(_){toast('Tray not running')}});
 function foundList(){const d=S.devices,l=[];if(d.pumpLcd)l.push(d.pumpLcd+'  pump screen');if(d.fanLcds)l.push(d.fanLcds+'  fan screens');if(d.fanController)l.push(d.fanController+'  fan controller');if(d.wirelessDongle)l.push(d.wirelessDongle+'  wireless dongle');(S.openrgb||[]).forEach(o=>l.push('1  '+o.name));return l}
 
 function buildNow(){const c=S.config,d=S.devices,box=$('#nowBody');
@@ -326,10 +344,11 @@ function buildNow(){const c=S.config,d=S.devices,box=$('#nowBody');
  for(let i=0;i<d.fanLcds;i++){const f=fans[i]||fans[fans.length-1]||'';tiles.push(`<div class="tile${sh()}"><span class="label">Fan screen ${i+1}</span><h3>${esc(nice(f)||'Off')}</h3>${disc(f)}<div class="val">${c['fan-rotate']?'<span>rotated</span> '+esc(c['fan-rotate'])+'°':'<span>400 px</span>'}</div></div>`)}
  if(d.fanController||d.wirelessDongle||d.pumpLcd){const col='#'+((on(c.color)?c.color:'FFFFFF').replace('#',''));const m=on(c.spin)?'spin':on(c.color)&&c.color!=='000000'?'solid':'off';
   tiles.push(`<div class="tile${sh()}"><span class="label">Lian Li light</span><h3>${m==='spin'?'Spin':m==='solid'?'Solid':'Off'}</h3><div class="sw ${m}" style="--c:${m==='off'?'transparent':col}"></div><div class="val"><span>color</span> ${col.toUpperCase()}${m==='spin'?'<br><span>one turn every</span> '+esc(c.period||'12.5')+' s':''}</div></div>`)}
+ {const ft=fanTile(sh());if(ft)tiles.push(ft)}
  const pul=(c['ram-pulse']||'').split(';').map(x=>x.trim()).filter(x=>x&&on(x));
  (S.openrgb||[]).forEach(o=>{const p=pul.some(x=>o.name.toLowerCase().includes(x.toLowerCase()))||(o.kind==='mainboard'&&on(c['argb-pulse']));
   tiles.push(`<div class="tile${sh()}"><span class="label">${esc(o.kind)}</span><h3>${esc(o.name.split(' ').slice(0,3).join(' '))}</h3><div class="sw ${p?'pulse':''}" style="--c:currentColor;--p:${esc(c['ram-period']||4)}s;${p?'':'opacity:.2'}"></div><div class="val">${p?'<span>pulse every</span> '+esc(c['ram-period']||4)+' s':'<span>not controlled</span>'}</div></div>`)});
- box.innerHTML=`<div class="tiles rv">${tiles.join('')}</div>`}
+ box.innerHTML=`<div class="tiles rv">${tiles.join('')}</div>`;fanLive()}
 
 function status(){const c=S.config,d=S.devices,n=d.pumpLcd+d.fanLcds;$('#st').classList.toggle('idle',!S.running);
  if(S.running){$('#stTxt').textContent='Running';$('#stSub').textContent=`${n} screen${n===1?'':'s'} playing${on(c.spin)||on(c['ram-pulse'])?', light active':''}`}
@@ -337,6 +356,9 @@ function status(){const c=S.config,d=S.devices,n=d.pumpLcd+d.fanLcds;$('#st').cl
  else{$('#stTxt').textContent='Not set up';$('#stSub').textContent='tell your agent what you want'}
  const s=S.sensors,rows=[['CPU',s.cpu],['GPU',s.gpu]];if(s.water!=null)rows.push(['Water',s.water]);
  $('#temps').innerHTML=rows.map(r=>`<div class="t">${r[1]==null?`<span class="na" title="${esc(r[0]==='CPU'?s.cpuNote||'':'')}">${r[0]==='CPU'&&s.cpuNote?'needs admin once':'not found'}</span>`:'<b>'+Math.round(r[1])+'<small>°</small></b>'}<span class="label">${r[0]}</span></div>`).join('');
+ const fg=(S.fan&&S.fan.groups)||[];
+ if(fg.length)$('#temps').innerHTML+=`<div class="t"><b>${Math.max(...fg.map(g=>g.rpm))}<small> rpm</small></b><span class="label">Fans${S.fan.percent!=null?' '+S.fan.percent+' %':''}</span></div>`;
+ fanLive();
  if(s.water!=null)$('#tempNum').textContent=Math.round(s.water)+'°'}
 
 /* terminal */

@@ -47,7 +47,7 @@ The user probably pasted the setup prompt from the README. Then:
 
 ## Rules
 
-* **Never change pump or fan speed.** SayRGB does not do it and you do not add it.
+* **Never change the pump speed.** Fan speed only through `fan-curve`, never below 12 % and always with a curve that reaches 100 % when it gets hot. Without `fan-curve` SayRGB leaves the fans alone.
 * **One apply, then wait.** Do not apply or restart twice within 10 seconds. The pump screen needs a short pause between two sessions or it stops taking frames for a while.
 * **L-Connect must be closed.** If no screens are found, ask the user to quit L-Connect (also from the tray).
 * Only one program may talk to the screens. Never start `sayrgb play` while the tray runs; use `apply`.
@@ -83,12 +83,19 @@ The user probably pasted the setup prompt from the README. Then:
 | `color` | RRGGBB | color of the spots (or one solid color when `spin` is off) |
 | `spots`, `period`, `width`, `base` | number | number of spots, seconds per turn, spot width in degrees, background light 0..1 |
 | `reverse-pump`, `reverse-fans`, `reverse-radiator` | on | flip a spin direction |
+| `pump-pulse` | 0..1 | pump ring spin also breathes, from this level up to full (for example `0.55`) |
+| `mode` | `show` or `night` | night puts all light and screens at `night-level` (default `0.02`). Also in the tray menu, kept for the next start |
 | `ram-pulse` | names | pulse OpenRGB devices whose name contains one of these texts, separated by `;`, for example `Kingston;ZOTAC` |
 | `argb-pulse` | `zone:leds` | pulse a mainboard ARGB header through OpenRGB, for example `0:120` |
+| `argb-level` | 0..1 | overall brightness of that ARGB header, for example `0.4` |
 | `ram-period`, `ram-min` | seconds, 0..1 | pulse speed and lowest brightness, shared by RAM and ARGB |
 | `tray-cpu-color`, `tray-gpu-color` | RRGGBB or off | color of the temperature numbers in the tray (default light blue and light green, off for plain) |
+| `fan-curve` | `temp:percent;...` | drive all wireless fans by temperature, for example `28:20;32:30;36:50;40:75;44:100` (in between it slides, below the first point its speed, above the last one its speed). Sent every second, up at once, down 2 % per second. No temperature means 100 %. The pump is never touched. Without it the fans stay as they are, and wireless fans then run at their full factory speed |
+| `fan-source` | `water`, `cpu`, `gpu`, `max` | temperature for `fan-curve` (default `water`, the AIO water temperature, CPU if it is missing). Water moves slow and quiet, CPU jumps |
 | `delay` | seconds | wait after logon before starting |
 | `library` | folder | extra folder with videos, shown in the UI |
+
+Wireless devices (radiator fans, AIO) get their light again on their own when the wireless dongle is plugged in later. The tray checks every 10 s, nothing else runs for it.
 
 ## Good things to offer the user
 

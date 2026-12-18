@@ -278,6 +278,16 @@ namespace SayRGB
             if (Sensors.CpuNote.Length > 0) sens["cpuNote"] = Sensors.CpuNote;
             if (live && coolant > 0) sens["water"] = coolant;
             st["sensors"] = sens;
+            // fan speed: profile from config.ini, live percent and rpm per wireless fan group (from the running tray)
+            string curve = Cfg.Get(cfg, "fan-curve");
+            st["fan"] = new Dictionary<string, object> {
+                { "preset", FanPresetOf(curve) },
+                { "curve", curve },
+                { "source", Cfg.Get(cfg, "fan-source") ?? "water" },
+                { "percent", live && FanPercent >= 0 ? (object)FanPercent : null },
+                { "groups", live ? FanGroups.Select(g => new Dictionary<string, object> { { "name", g.Name }, { "rpm", g.Rpm }, { "fans", g.Fans } }).ToList() : new List<Dictionary<string, object>>() },
+                { "presets", FanPresets.Select(p => new Dictionary<string, object> { { "id", p[0] }, { "name", p[1] }, { "curve", p[2] } }).ToList() }
+            };
             var c = new Dictionary<string, object>();
             foreach (var kv in cfg) c[kv.Key] = kv.Value;
             st["config"] = c;
@@ -342,6 +352,12 @@ namespace SayRGB
         {
             if (TrayRunning()) { Signal("Local\\SayRGBApply"); Console.WriteLine("applied, the tray restarts playback (about 5 s)"); return 0; }
             if (PlayRunning()) { Console.WriteLine("an older sayrgb play is still running. Stop it first: sayrgb stop"); return 1; }
+            // start through the autostart task when it exists: it runs with admin rights, without them the CPU temperature is missing
+            using (var t = Process.Start(new ProcessStartInfo("schtasks.exe", "/Run /TN SayRGB") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }))
+            {
+                t.WaitForExit();
+                if (t.ExitCode == 0) { Console.WriteLine("tray started (autostart task, admin)"); return 0; }
+            }
             Process.Start(new ProcessStartInfo(TrayExe) { WorkingDirectory = BinDir, UseShellExecute = false });
             Console.WriteLine("tray started");
             return 0;
@@ -646,6 +662,33 @@ namespace SayRGB
                 menu.Items.Add("Open sayrgb", null, (s, e) => OpenUi());
                 menu.Items.Add("Restart", null, (s, e) => Restart());
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                // show: as configured, night: all light and screens at 2 %. Kept in config.ini for the next start.
+                bool night = (Cfg.Get(cfg, "mode") ?? "").Equals("night", StringComparison.OrdinalIgnoreCase);
+                Action<string> setMode = m => { var c = Cfg.Load(); Cfg.Set(c, "mode", m); Cfg.Save(c); Restart(); };
+                menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Show mode", null, (s, e) => { if (night) setMode("show"); }) { Checked = !night });
+                menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Night mode", null, (s, e) => { if (!night) setMode("night"); }) { Checked = night });
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                // fan speed profiles, switched live: the screens keep playing
+                var fanMenu = new System.Windows.Forms.ToolStripMenuItem("Fan speed");
+                var fanItems = new List<KeyValuePair<string, System.Windows.Forms.ToolStripMenuItem>>();
+                Action markFan = () =>
+                {
+                    string cur = FanPresetOf(Cfg.Get(Cfg.Load(), "fan-curve"));
+                    foreach (var kv in fanItems) kv.Value.Checked = kv.Key == cur;
+                    int pct = FanPercent;
+                    fanMenu.Text = "Fan speed" + (pct >= 0 ? "  (" + pct + " %" + (FanGroups.Length > 0 ? ", " + string.Join("/", FanGroups.Select(g => g.Rpm)) + " rpm" : "") + ")" : "");
+                };
+                foreach (var p in FanPresets.Concat(new[] { new[] { "off", "Off (factory speed)", null } }))
+                {
+                    string id = p[0], curve = p[2];
+                    var it = new System.Windows.Forms.ToolStripMenuItem(p[1], null, (s, e) => { SetFan(curve); markFan(); });
+                    fanItems.Add(new KeyValuePair<string, System.Windows.Forms.ToolStripMenuItem>(id, it));
+                    fanMenu.DropDownItems.Add(it);
+                }
+                menu.Opening += (s, e) => markFan();
+                markFan();
+                menu.Items.Add(fanMenu);
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
                 menu.Items.Add("Quit", null, (s, e) => Quit());
                 cpuIcon = new System.Windows.Forms.NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "CPU" };
                 gpuIcon = new System.Windows.Forms.NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "GPU" };
@@ -738,6 +781,8 @@ namespace SayRGB
             string tip = label + " " + (v.HasValue ? Math.Round(v.Value).ToString() + " °C" : "n/a");
             if (!v.HasValue && note.Length > 0) tip += ", " + note;
             if (label == "CPU" && coolant > 0) tip += "\nWater " + coolant + " °C";
+            if (label == "CPU" && FanGroups.Length > 0)
+                tip += "\nFans " + (FanPercent >= 0 ? FanPercent + " %, " : "") + string.Join("/", FanGroups.Select(g => g.Rpm)) + " rpm";
             ni.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         }
 
@@ -760,6 +805,15 @@ namespace SayRGB
                 Process.Start(new ProcessStartInfo("http://localhost:" + UiPort + "/") { UseShellExecute = true });
             }
             catch (Exception e) { Log.W("ui: " + e.Message); }
+        }
+
+        /// fan profile from the tray or the status page: saved in config.ini and applied live, no restart
+        static void SetFan(string curve)
+        {
+            var c = Cfg.Load();
+            Cfg.Set(c, "fan-curve", curve);
+            Cfg.Save(c);
+            try { SetFanCurveLive(curve, Cfg.Get(c, "fan-source")); } catch (Exception e) { Log.W("fan-curve: " + e.Message); }
         }
 
         static void StopPlay()
@@ -871,6 +925,18 @@ namespace SayRGB
                         var l = Cfg.Load();
                         foreach (var kv in d) Cfg.Set(l, kv.Key, kv.Value == null ? null : Convert.ToString(kv.Value, System.Globalization.CultureInfo.InvariantCulture));
                         Cfg.Save(l);
+                        Text(r, 200, "application/json", "{\"ok\":true}");
+                        return;
+                    }
+                    if (path == "/api/fan")
+                    {
+                        // { "preset": "silent" | "balanced" | "performance" | "full" | "off" }, applied live
+                        string body; using (var sr = new StreamReader(q.InputStream, Encoding.UTF8)) body = sr.ReadToEnd();
+                        var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(body);
+                        string id = d != null && d.ContainsKey("preset") ? Convert.ToString(d["preset"]) : "";
+                        var p = FanPresets.FirstOrDefault(x => x[0] == id);
+                        if (p == null && id != "off") { Text(r, 400, "application/json", "{\"ok\":false}"); return; }
+                        SetFan(p == null ? null : p[2]);
                         Text(r, 200, "application/json", "{\"ok\":true}");
                         return;
                     }

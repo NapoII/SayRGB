@@ -948,6 +948,7 @@ namespace SayRGB
         public byte[] FanTypes = new byte[4], EffectIndex = new byte[4];
         public bool SyncMb;
         public int Coolant, Rpm;
+        public byte[] Pwm = new byte[4];   // current duty per fan slot, 0..255
         public bool IsAio { get { return DeviceType == 10 || DeviceType == 11; } }
         public int LedsPerFan
         {
@@ -1044,6 +1045,7 @@ namespace SayRGB
                 d.SyncMb = (r[o + 28] & 0x40) != 0;
                 d.Coolant = r[o + 27];
                 d.Rpm = (r[o + 28] & 0x0F) << 8 | r[o + 29];
+                Buffer.BlockCopy(r, o + 36, d.Pwm, 0, 4);
                 d.CmdSeq = r[o + 40];
                 Devices.Add(d);
                 if (!Quiet) Log.W(string.Format("Funk-Geraet {0}: Luefter-Typen {1}, Wasser {2} C, RPM {3}", d.MacStr, B.Hex(d.FanTypes, 4), d.Coolant, d.Rpm));
@@ -1065,6 +1067,25 @@ namespace SayRGB
                 tx.Write(p, 1000);
                 Thread.Sleep(1);
             }
+        }
+
+        /// Fan speed over RF (ported from lian-li-linux, wireless/fan_speed.rs). duty 0..255 for every fan of the device.
+        /// slot = 1-based place of the device among the devices bound to this PC, sorted by MAC.
+        /// Wireless fans fall back to their factory speed (full) when this goes quiet, so it is sent every second.
+        public void SendPwm(WirelessDevice d, byte duty)
+        {
+            if (d.IsAio) return;   // the pump is never touched
+            var bound = Devices.Where(x => x.MasterMac.SequenceEqual(MasterMac))
+                               .OrderBy(x => x.MacStr, StringComparer.Ordinal).ToList();
+            int slot = bound.FindIndex(x => x.Mac.SequenceEqual(d.Mac)) + 1;
+            if (slot <= 0) return;
+            var rf = new byte[240];
+            rf[0] = 0x12; rf[1] = 0x10;
+            Buffer.BlockCopy(d.Mac, 0, rf, 2, 6);
+            Buffer.BlockCopy(MasterMac, 0, rf, 8, 6);
+            rf[14] = d.RxType; rf[15] = MasterChannel; rf[16] = (byte)slot;
+            for (int i = 0; i < 4; i++) rf[17 + i] = i < d.FanCount ? duty : (byte)0;
+            SendRf(d, rf);
         }
 
         /// RGB-Animation per Funk: raw = frames * leds * RGB.
@@ -1376,14 +1397,16 @@ namespace SayRGB
         /// Rundlauf: gedimmter Grundton + N Lichtpunkte, die um jeden LED-Ring laufen.
         /// Eine Schleife = Weg von einem Lichtpunkt zum naechsten, danach sieht alles wieder gleich aus.
         static byte[] SpinFrames(int rings, int ledsPerRing, int frames, int spots, double baseLevel, double widthDeg,
-                                 byte cr, byte cg, byte cb, bool reverse)
+                                 byte cr, byte cg, byte cb, bool reverse, int loops = 1, double pulseMin = 1)
         {
+            // loops: Abstaende pro Schleife. pulseMin < 1: Helligkeit atmet einmal pro Schleife zwischen pulseMin und 1.
             var raw = new byte[frames * rings * ledsPerRing * 3];
             double spacing = 360.0 / spots;
             int o = 0;
             for (int f = 0; f < frames; f++)
             {
-                double phase = spacing * f / frames;
+                double phase = spacing * loops * f / frames;
+                double pulse = pulseMin + (1 - pulseMin) * (0.5 + 0.5 * Math.Cos(2 * Math.PI * f / frames));
                 for (int ring = 0; ring < rings; ring++)
                     for (int i = 0; i < ledsPerRing; i++)
                     {
@@ -1391,7 +1414,7 @@ namespace SayRGB
                         if (reverse) ang = -ang;
                         double x = ((ang - phase) % spacing + spacing) % spacing;
                         double dd = Math.Min(x, spacing - x);
-                        double v = baseLevel + (1 - baseLevel) * Math.Exp(-(dd / widthDeg) * (dd / widthDeg));
+                        double v = pulse * baseLevel + pulse * (1 - baseLevel) * Math.Exp(-(dd / widthDeg) * (dd / widthDeg));
                         raw[o++] = (byte)Math.Round(cr * v);
                         raw[o++] = (byte)Math.Round(cg * v);
                         raw[o++] = (byte)Math.Round(cb * v);
@@ -1405,6 +1428,8 @@ namespace SayRGB
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             byte cr, cg, cb;
             if (!ParseColor(Arg(a, "--color", "FFFFFF"), out cr, out cg, out cb)) { cr = cg = cb = 255; }
+            if (Dim < 1) { cr = (byte)Math.Round(cr * Dim); cg = (byte)Math.Round(cg * Dim); cb = (byte)Math.Round(cb * Dim); }
+            bool wirelessOnly = Flag(a, "--wireless-only");
             int spots = int.Parse(Arg(a, "--spots", "6"));
             double period = double.Parse(Arg(a, "--period", "12.5"), ic);     // Sekunden pro Umdrehung
             double baseLevel = double.Parse(Arg(a, "--base", "0.2"), ic);     // Grundhelligkeit 0..1
@@ -1421,7 +1446,7 @@ namespace SayRGB
                 try { using (var rc = new Receiver(p)) { rc.GetInfo(); wiredGroups.Add(rc.GroupMac); } }
                 catch (Exception e) { Log.W("Luefter-Controller: " + e.Message); }
             }
-            if (!Flag(a, "--no-fans"))
+            if (!Flag(a, "--no-fans") && !wirelessOnly)
                 foreach (var p in UsbDev.Find(VID_RX, PID_RX))
                 {
                     try
@@ -1434,10 +1459,15 @@ namespace SayRGB
                     }
                     catch (Exception e) { Log.W("Luefter-Controller: " + e.Message); }
                 }
-            if (!Flag(a, "--no-pump"))
+            // Pumpenring, optional leicht pulsierend: eine Schleife = 2 Abstaende (6 Punkte / 12,5 s ergibt gut 4 s, wie der RAM)
+            double pumpPulse = double.Parse(Arg(a, "--pump-pulse", "1"), ic);
+            int pumpLoops = pumpPulse < 1 ? 2 : 1, pumpFrames = frames * pumpLoops;
+            var pumpRaw = SpinFrames(1, 24, pumpFrames, spots, baseLevel, width, cr, cg, cb, Flag(a, "--reverse-pump"), pumpLoops, pumpPulse);
+            if (pumpPulse < 1) Log.W(string.Format(ic, "Pumpenring: pulsiert {0:0} bis 100 %, {1:0.0} s", pumpPulse * 100, period / spots * pumpLoops));
+            if (!Flag(a, "--no-pump") && !wirelessOnly)
                 foreach (var l in OpenLcds(true, false))
                 {
-                    try { using (l) l.SetRingFrames(SpinFrames(1, 24, frames, spots, baseLevel, width, cr, cg, cb, Flag(a, "--reverse-pump")), frames, (byte)ticks); }
+                    try { using (l) l.SetRingFrames(pumpRaw, pumpFrames, (byte)ticks); }
                     catch (Exception e) { Log.W("Pumpenring: " + e.Message); }
                 }
             // Funk-Luefter (z.B. Radiator), die nicht schon per Kabel-Controller versorgt sind
@@ -1450,8 +1480,10 @@ namespace SayRGB
                         w.FindMaster(); w.Discover();
                         foreach (var d in w.Devices)
                         {
-                            if (d.IsAio || wiredGroups.Contains(d.MacStr) || d.LedsPerFan == 0 || d.FanCount == 0) continue;
                             if (!d.MasterMac.SequenceEqual(w.MasterMac)) { Log.W("Funk-Geraet " + d.MacStr + " gehoert zu anderem Sender, uebersprungen"); continue; }
+                            // AIO per Funk mitschicken, sonst laeuft dort der bunte Werkseffekt weiter
+                            if (d.IsAio) { if (!Flag(a, "--no-pump")) w.SendRgb(d, pumpRaw, pumpFrames, 24, (ushort)ticks); continue; }
+                            if (wiredGroups.Contains(d.MacStr) || d.LedsPerFan == 0 || d.FanCount == 0) continue;
                             w.SendRgb(d, SpinFrames(d.FanCount, d.LedsPerFan, frames, spots, baseLevel, width, cr, cg, cb, Flag(a, "--reverse-radiator")),
                                       frames, d.FanCount * d.LedsPerFan, (ushort)ticks);
                         }
@@ -1518,26 +1550,44 @@ namespace SayRGB
                 string pumpDir = Arg(a, "--pump", null), fanDir = Arg(a, "--fans", null), color = Arg(a, "--color", null);
                 double fps = double.Parse(Arg(a, "--fps", "30"), System.Globalization.CultureInfo.InvariantCulture);
                 int bright = int.Parse(Arg(a, "--brightness", "-1"));
+                // night: everything at 2 %, show: as configured (screens back to full if no brightness is set)
+                Dim = Arg(a, "--mode", "show").Equals("night", StringComparison.OrdinalIgnoreCase) ? ParseD(Arg(a, "--night-level", "0.02")) : 1;
+                bright = Dim < 1 ? Math.Max(1, (int)Math.Round(100 * Dim)) : (bright >= 0 ? bright : 100);
+                if (Dim < 1) Log.W("Nachtmodus: alles auf " + (int)Math.Round(100 * Dim) + " %");
+                spinArgs = a;
                 Console.CancelKeyPress += (s, e) => { e.Cancel = true; stopping = true; };
 
                 Thread.Sleep(int.Parse(Arg(a, "--delay", "0")) * 1000);
                 byte r, g, b;
                 if (Flag(a, "--spin")) Spin(a);
-                else if (color != null && ParseColor(color, out r, out g, out b)) ApplyColor(r, g, b, true, true);
+                else if (color != null && ParseColor(color, out r, out g, out b)) ApplyColor((byte)Math.Round(r * Dim), (byte)Math.Round(g * Dim), (byte)Math.Round(b * Dim), true, true);
 
                 Img.FontPath = Arg(a, "--font", null);
                 Img.TempHeight = ParseD(Arg(a, "--temp-size", "0.30"));
                 Img.TempWidth = ParseD(Arg(a, "--temp-width", "0.62"));
                 Img.TempBold = ParseD(Arg(a, "--temp-bold", "0"));
                 if (Img.FontPath != null && !File.Exists(Img.FontPath)) { Log.W("Schrift nicht gefunden: " + Img.FontPath); Img.FontPath = null; }
-                if (Flag(a, "--temp")) StartTempReader();
+                // fan-curve: SayRGB drives the wireless fans by temperature (the pump stays untouched)
+                string curve = Arg(a, "--fan-curve", null);
+                if (curve != null && !curve.Equals("off", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        FanCurve = ParseCurve(curve);
+                        FanSource = Arg(a, "--fan-source", "water").ToLowerInvariant();
+                        StartPcTempReader();
+                        Log.W("Luefterkurve (" + FanSource + "): " + string.Join("  ", FanCurve.Select(p => p[0] + " C = " + p[1] + " %")));
+                    }
+                    catch (Exception e) { FanCurve = null; Log.W("fan-curve ungueltig (" + e.Message + "), Luefter bleiben wie sie sind"); }
+                }
+                if (Flag(a, "--temp") || Flag(a, "--spin") || FanCurve != null) StartTempReader(); // also notices a dongle plugged in later
                 if (Arg(a, "--ram-pulse", null) != null) // one or more OpenRGB device names, separated by ;
                     foreach (var dn in Arg(a, "--ram-pulse", "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
                         StartRamPulse(dn, ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")), 30);
                 if (Arg(a, "--argb-pulse", null) != null) // z.B. --argb-pulse 0:120  (Zone:LEDs)
                 {
                     var zp = Arg(a, "--argb-pulse", "0:120").Split(':');
-                    StartArgbPulse(int.Parse(zp[0]), int.Parse(zp[1]), ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")));
+                    StartArgbPulse(int.Parse(zp[0]), int.Parse(zp[1]), ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")), ParseD(Arg(a, "--argb-level", "1")));
                 }
                 var threads = new List<Thread>();
                 if (pumpDir != null)
@@ -1701,7 +1751,7 @@ namespace SayRGB
         static readonly Stopwatch pulseClock = Stopwatch.StartNew(); // gemeinsamer Takt fuer RAM + Mainboard-ARGB
 
         /// Mainboard-ARGB-Anschluss (OpenRGB-Zone) weiss pulsieren lassen, im selben Takt wie der RAM.
-        static void StartArgbPulse(int zone, int leds, double period, double min)
+        static void StartArgbPulse(int zone, int leds, double period, double min, double level)
         {
             var t = new Thread(() =>
             {
@@ -1737,7 +1787,7 @@ namespace SayRGB
                             {
                                 double ph = (pulseClock.Elapsed.TotalSeconds % period) / period;
                                 double v = min + (1 - min) * (0.5 - 0.5 * Math.Cos(2 * Math.PI * ph));
-                                int c = (int)Math.Round(255 * v);
+                                int c = (int)Math.Round(255 * v * Dim * level);
                                 if (c != last)
                                 {
                                     last = c;
@@ -1851,7 +1901,7 @@ namespace SayRGB
                                 double v = min + (1 - min) * (0.5 - 0.5 * Math.Cos(2 * Math.PI * ph));
                                 if (useBrightness)
                                 {
-                                    int level = (int)Math.Round(100 * v);
+                                    int level = Math.Max(1, (int)Math.Round(100 * v * Dim));
                                     if (level != lastLevel)
                                     {
                                         lastLevel = level;
@@ -1868,7 +1918,7 @@ namespace SayRGB
                                 }
                                 else
                                 {
-                                    byte c = (byte)Math.Round(255 * v);
+                                    byte c = (byte)Math.Round(255 * v * Dim);
                                     var pkt = new byte[4 + 2 + 4 * leds];
                                     BitConverter.GetBytes((uint)pkt.Length).CopyTo(pkt, 0);
                                     BitConverter.GetBytes((ushort)leds).CopyTo(pkt, 4);
@@ -1887,13 +1937,124 @@ namespace SayRGB
         }
 
         static volatile int coolant = -1;
+        static double Dim = 1;        // night mode factor for all light
+        static string[] spinArgs;     // play options, resent to wireless devices when the dongle appears
 
         /// Liest die Wassertemperatur der AIO alle 3 s ueber den Funk-Empfaenger.
         static volatile int cpuTemp = -1, gpuTemp = -1;
 
+        // ---- fan curve: temperature -> fan speed in %, for all wireless fans (never the pump)
+        static volatile double[][] FanCurve; // points { temp, percent }, sorted by temp
+        static volatile string FanSource = "water"; // water, cpu, gpu or max (hottest of all)
+        static volatile int fanNowPct = -1;  // percent sent last, -1 = SayRGB does not drive the fans
+        static double fanNow = 100;          // percent sent last
+        static int fanLogged = -1;
+
+        public class FanGroup { public string Name; public int Rpm, Fans; }
+        public static volatile FanGroup[] FanGroups = new FanGroup[0];   // wireless fan groups bound to this PC, read every 3 s
+
+        static string FanTypeName(byte t)
+        {
+            if (t >= 28 && t <= 31) return "TL";
+            if (t == 51 || t == 52 || t == 55 || t == 56) return "TL LCD";
+            if (t >= 51 && t <= 58) return "TL V3";
+            if (t >= 20 && t <= 26) return "SL";
+            if (t >= 36 && t <= 50) return "SL-INF";
+            return "fan";
+        }
+
+        /// speed profiles for the tray and the status page: id, name, water curve. "off" hands the fans back (factory speed).
+        public static readonly string[][] FanPresets =
+        {
+            new[] { "silent",      "Silent",      "30:15;34:25;38:45;42:75;46:100" },
+            new[] { "balanced",    "Balanced",    "28:20;32:30;36:50;40:75;44:100" },
+            new[] { "performance", "Performance", "26:35;30:50;34:70;38:90;40:100" },
+            new[] { "full",        "Full",        "0:100" },
+        };
+
+        public static string FanPresetOf(string curve)
+        {
+            if (curve == null || curve.Trim().Length == 0 || curve.Trim().Equals("off", StringComparison.OrdinalIgnoreCase)) return "off";
+            string c = curve.Replace(" ", "");
+            var p = FanPresets.FirstOrDefault(x => x[2] == c);
+            return p != null ? p[0] : "custom";
+        }
+
+        /// change the fan curve while running, without a restart (the screens keep playing)
+        public static void SetFanCurveLive(string curve, string source)
+        {
+            if (curve == null || FanPresetOf(curve) == "off") { FanCurve = null; fanNowPct = -1; Log.W("Luefter: SayRGB gibt die Steuerung ab"); return; }
+            var c = ParseCurve(curve);
+            if (source != null) FanSource = source.ToLowerInvariant();
+            StartPcTempReader();
+            FanCurve = c;
+            StartTempReader();
+            Log.W("Luefterkurve (" + FanSource + "): " + string.Join("  ", c.Select(p => p[0] + " C = " + p[1] + " %")));
+        }
+
+        public static int FanPercent { get { return fanNowPct; } }
+        public static string FanSourceName { get { return FanSource; } }
+
+        /// "28:20;32:30;36:50;40:75;44:100" -> points. Below the first point its speed, above the last one its speed.
+        static double[][] ParseCurve(string s)
+        {
+            var pts = s.Split(';', ',').Select(x => x.Trim()).Where(x => x.Length > 0)
+                       .Select(x => x.Split(':')).Select(p => new[] { ParseD(p[0]), ParseD(p[1]) })
+                       .OrderBy(p => p[0]).ToArray();
+            if (pts.Length == 0) throw new ArgumentException("fan-curve ist leer");
+            return pts;
+        }
+
+        static int FanTemp()
+        {
+            switch (FanSource)
+            {
+                case "cpu": return cpuTemp;
+                case "gpu": return gpuTemp;
+                case "max": return Math.Max(coolant, Math.Max(cpuTemp, gpuTemp));
+                default: return coolant > 0 ? coolant : cpuTemp;   // water, CPU if the AIO does not answer
+            }
+        }
+
+        static double CurveAt(double t)
+        {
+            var c = FanCurve;
+            if (t <= c[0][0]) return c[0][1];
+            for (int i = 1; i < c.Length; i++)
+                if (t <= c[i][0]) return c[i - 1][1] + (c[i][1] - c[i - 1][1]) * (t - c[i - 1][0]) / (c[i][0] - c[i - 1][0]);
+            return c[c.Length - 1][1];
+        }
+
+        static void DriveFans(Wireless w)
+        {
+            int t = FanTemp();
+            // no temperature: full speed, safe. Up at once, down slowly (2 % per second) so the fans do not pump.
+            double want = t > 0 ? CurveAt(t) : 100;
+            fanNow = want >= fanNow ? want : Math.Max(want, fanNow - 2);
+            double pct = Math.Max(12, Math.Min(100, fanNow));       // fans need at least 11 %
+            byte duty = (byte)Math.Round(pct * 2.55);
+            foreach (var d in w.Devices.Where(x => !x.IsAio && x.FanCount > 0 && x.MasterMac.SequenceEqual(w.MasterMac)))
+            {
+                try { w.SendPwm(d, duty); } catch (Exception e) { Log.W("Luefter " + d.MacStr + ": " + e.Message); }
+            }
+            int p = (int)Math.Round(pct);
+            fanNowPct = p;
+            if (Math.Abs(p - fanLogged) >= 5 || (p == 100) != (fanLogged == 100))
+            {
+                fanLogged = p;
+                Log.W("Luefter: " + p + " % bei " + (t > 0 ? t + " C (" + FanSource + ")" : "unbekannter Temperatur") + ", RPM " +
+                      string.Join("/", w.Devices.Where(x => !x.IsAio && x.FanCount > 0).Select(x => x.Rpm)));
+            }
+        }
+
+        static bool pcTempRunning;
+        static bool tempReaderRunning;
+
         /// CPU and GPU temperature for the pump screen, every 2 seconds (CPU needs the tray with admin rights)
         static void StartPcTempReader()
         {
+            if (pcTempRunning) return;
+            pcTempRunning = true;
             new Thread(() =>
             {
                 while (true)
@@ -1907,26 +2068,52 @@ namespace SayRGB
 
         static void StartTempReader()
         {
+            if (tempReaderRunning) return;
+            tempReaderRunning = true;
             var t = new Thread(() =>
             {
+                bool missing = false; string lastErr = null;
                 while (!stopping)
                 {
                     try
                     {
+                        // dongle came back: send the light to the wireless devices once, then read on
+                        if (missing && spinArgs != null && Flag(spinArgs, "--spin") && UsbDev.Find(0x0416, 0x8040).Count > 0)
+                        {
+                            Log.W("Funk-Dongle eingesteckt, sende Licht");
+                            Thread.Sleep(2000);
+                            Spin(spinArgs.Concat(new[] { "--wireless-only" }).ToArray());
+                        }
+                        missing = true;
                         using (var w = new Wireless())
                         {
+                            missing = false; lastErr = null;
                             w.Quiet = true;
                             w.FindMaster();
-                            while (!stopping)
+                            for (int tick = 0; !stopping; tick++)
                             {
-                                w.Discover();
-                                var aio = w.Devices.FirstOrDefault(x => x.IsAio && x.Coolant > 0);
-                                if (aio != null && aio.Coolant != coolant) { Log.W("Wassertemperatur: " + aio.Coolant + " C"); coolant = aio.Coolant; }
-                                Thread.Sleep(3000);
+                                // read every 3 s, fan speed every second (wireless fans go back to full speed when it stays quiet)
+                                if (tick % 3 == 0)
+                                {
+                                    w.Discover();
+                                    var aio = w.Devices.FirstOrDefault(x => x.IsAio && x.Coolant > 0);
+                                    if (aio != null && aio.Coolant != coolant) { Log.W("Wassertemperatur: " + aio.Coolant + " C"); coolant = aio.Coolant; }
+                                    FanGroups = w.Devices.Where(x => !x.IsAio && x.FanCount > 0 && x.MasterMac.SequenceEqual(w.MasterMac))
+                                                 .OrderBy(x => x.MacStr, StringComparer.Ordinal)
+                                                 .Select(x => new FanGroup { Name = x.FanCount + "x " + FanTypeName(x.FanTypes.FirstOrDefault(b => b != 0)), Rpm = x.Rpm, Fans = x.FanCount })
+                                                 .ToArray();
+                                }
+                                if (FanCurve != null) DriveFans(w);
+                                Thread.Sleep(FanCurve != null ? 1000 : 3000);
+                                if (FanCurve == null) tick += 2;
                             }
                         }
                     }
-                    catch (Exception e) { Log.W("Temperatur: " + e.Message + ", neuer Versuch in 10 s"); Thread.Sleep(10000); }
+                    catch (Exception e)
+                    {
+                        if (e.Message != lastErr) { Log.W("Funk: " + e.Message + ", pruefe alle 10 s"); lastErr = e.Message; }
+                        for (int i = 0; i < 100 && !stopping; i++) Thread.Sleep(100);
+                    }
                 }
             });
             t.IsBackground = true;

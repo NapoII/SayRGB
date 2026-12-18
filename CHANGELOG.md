@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+* Fan speed by temperature for wireless fans (`fan-curve`, `fan-source`): without L-Connect they no longer blast at full factory speed. The pump is never touched
+* Fan speed profiles (Silent, Balanced, Performance, Full, Off) in the tray menu and on the status page, switched live without a restart, with rpm per fan group
+* Night mode in the tray: all light and screens at 2 %, kept for the next start
+* Pump ring can breathe while it spins (`pump-pulse`), mainboard ARGB brightness (`argb-level`)
+* Wireless fans and AIO get their light back on their own when the dongle is plugged in later
+* `apply` starts the tray through the autostart task, so the CPU temperature (admin) is there
+
 ## 1.0.0
 
 The first release. Lian Li without L-Connect, driven by your AI agent.
