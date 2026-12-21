@@ -1584,6 +1584,9 @@ namespace SayRGB
                 if (Arg(a, "--ram-pulse", null) != null) // one or more OpenRGB device names, separated by ;
                     foreach (var dn in Arg(a, "--ram-pulse", "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
                         StartRamPulse(dn, ParseD(Arg(a, "--ram-period", "4")), ParseD(Arg(a, "--ram-min", "0.25")), 30);
+                if (Arg(a, "--sync", null) != null) // OpenRGB devices that follow the case look, separated by ;
+                    foreach (var dn in Arg(a, "--sync", "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0))
+                        StartSync(dn, a);
                 if (Arg(a, "--argb-pulse", null) != null) // z.B. --argb-pulse 0:120  (Zone:LEDs)
                 {
                     var zp = Arg(a, "--argb-pulse", "0:120").Split(':');
@@ -1930,6 +1933,121 @@ namespace SayRGB
                         }
                     }
                     catch (Exception e) { Log.W("RAM: " + e.Message + ", neuer Versuch in 10 s"); for (int i = 0; i < 100 && !stopping; i++) Thread.Sleep(100); }
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// sync: an OpenRGB device (keyboard, mouse pad, strip) follows the case look. With spin the same
+        /// spots run left to right across it (whole width = one turn, so every key sees a spot as often as
+        /// every fan LED), without spin it shows the solid color. Uses the key matrix when OpenRGB has one.
+        static void StartSync(string match, string[] a)
+        {
+            bool spin = Flag(a, "--spin");
+            byte cr, cg, cb;
+            if (!ParseColor(Arg(a, "--color", "FFFFFF"), out cr, out cg, out cb)) cr = cg = cb = 255;
+            int spots = Math.Max(1, int.Parse(Arg(a, "--spots", "6")));
+            double period = ParseD(Arg(a, "--period", "12.5")), baseLevel = ParseD(Arg(a, "--base", "0.2")), widthDeg = ParseD(Arg(a, "--width", "12"));
+            // night mode: keys stay readable with their own level (sync-night), the rest of the case stays at night-level
+            double dim = Dim < 1 ? Math.Min(1, ParseD(Arg(a, "--sync-night", Dim.ToString(System.Globalization.CultureInfo.InvariantCulture)))) : 1;
+            var t = new Thread(() =>
+            {
+                bool logged = false;
+                while (!stopping)
+                {
+                    try
+                    {
+                        using (var tc = new System.Net.Sockets.TcpClient("127.0.0.1", 6742))
+                        {
+                            var s = tc.GetStream(); s.ReadTimeout = 5000;
+                            Action<uint, uint, byte[]> send = (dev, id, data) =>
+                            {
+                                var h = B.Cat(Encoding.ASCII.GetBytes("ORGB"), BitConverter.GetBytes(dev), BitConverter.GetBytes(id), BitConverter.GetBytes((uint)data.Length), data);
+                                s.Write(h, 0, h.Length);
+                            };
+                            Func<byte[]> recv = () =>
+                            {
+                                var h = new byte[16]; int n = 0;
+                                while (n < 16) { int k = s.Read(h, n, 16 - n); if (k <= 0) throw new IOException("Verbindung zu"); n += k; }
+                                var b = new byte[BitConverter.ToUInt32(h, 12)]; n = 0;
+                                while (n < b.Length) { int k = s.Read(b, n, b.Length - n); if (k <= 0) throw new IOException("Verbindung zu"); n += k; }
+                                return b;
+                            };
+                            send(0, 50, Encoding.ASCII.GetBytes("SayRGB-sync\0"));
+                            send(0, 0, new byte[0]);
+                            uint count = BitConverter.ToUInt32(recv(), 0);
+                            int devIdx = -1, leds = 0;
+                            double[] pos = null; // 0..1 from left to right, per LED
+                            string devName = "";
+                            for (uint i = 0; i < count && devIdx < 0; i++)
+                            {
+                                send(i, 1, new byte[0]);
+                                var b = recv();
+                                int o = 8;
+                                Func<string> str = () => { int l = BitConverter.ToUInt16(b, o); string r = l > 0 ? Encoding.ASCII.GetString(b, o + 2, l - 1) : ""; o += 2 + l; return r; };
+                                string name = str();
+                                if (name.IndexOf(match, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                                str(); str(); str(); str();
+                                int nm = BitConverter.ToUInt16(b, o); o += 2 + 4;
+                                for (int m = 0; m < nm; m++) { str(); o += 36; int nc = BitConverter.ToUInt16(b, o); o += 2 + 4 * nc; }
+                                int nz = BitConverter.ToUInt16(b, o); o += 2;
+                                var cells = new List<double[]>(); // { led, x 0..1 }
+                                int zoneStart = 0;
+                                for (int z = 0; z < nz; z++)
+                                {
+                                    str(); o += 12;
+                                    int lc = (int)BitConverter.ToUInt32(b, o); o += 4;
+                                    int ml = BitConverter.ToUInt16(b, o); o += 2;
+                                    if (ml >= 8)
+                                    {
+                                        int mh = (int)BitConverter.ToUInt32(b, o), mw = (int)BitConverter.ToUInt32(b, o + 4);
+                                        for (int y = 0; y < mh; y++)
+                                            for (int x = 0; x < mw; x++)
+                                            {
+                                                uint led = BitConverter.ToUInt32(b, o + 8 + 4 * (y * mw + x));
+                                                if (led != 0xFFFFFFFF) cells.Add(new[] { zoneStart + (double)led, (x + 0.5) / mw });
+                                            }
+                                    }
+                                    o += ml; zoneStart += lc;
+                                }
+                                int nl = BitConverter.ToUInt16(b, o); o += 2;
+                                for (int k = 0; k < nl; k++) { str(); o += 4; }
+                                leds = BitConverter.ToUInt16(b, o);
+                                pos = new double[leds];
+                                for (int k = 0; k < leds; k++) pos[k] = (k + 0.5) / leds; // no matrix: LED order
+                                foreach (var c in cells) if (c[0] < leds) pos[(int)c[0]] = c[1];
+                                devIdx = (int)i; devName = name;
+                                if (!logged) Log.W("Sync: " + name + " (" + leds + " LEDs" + (cells.Count > 0 ? ", Tastenraster" : "") + ") folgt dem Case, " + (spin ? "Rundlauf" : "feste Farbe"));
+                                logged = true;
+                            }
+                            if (devIdx < 0) throw new Exception("kein Geraet '" + match + "' im OpenRGB-Dienst");
+                            send((uint)devIdx, 1100, new byte[0]); // Direct
+                            var pkt = new byte[4 + 2 + 4 * leds];
+                            BitConverter.GetBytes((uint)pkt.Length).CopyTo(pkt, 0);
+                            BitConverter.GetBytes((ushort)leds).CopyTo(pkt, 4);
+                            double spacing = 360.0 / spots;
+                            while (!stopping)
+                            {
+                                double phase = 360.0 * (pulseClock.Elapsed.TotalSeconds % period) / period;
+                                for (int k = 0; k < leds; k++)
+                                {
+                                    double v = 1;
+                                    if (spin)
+                                    {
+                                        double x = ((360.0 * pos[k] - phase) % spacing + spacing) % spacing;
+                                        double dd = Math.Min(x, spacing - x);
+                                        v = baseLevel + (1 - baseLevel) * Math.Exp(-(dd / widthDeg) * (dd / widthDeg));
+                                    }
+                                    v *= dim;
+                                    pkt[6 + 4 * k] = (byte)Math.Round(cr * v); pkt[7 + 4 * k] = (byte)Math.Round(cg * v); pkt[8 + 4 * k] = (byte)Math.Round(cb * v);
+                                }
+                                send((uint)devIdx, 1050, pkt);
+                                Thread.Sleep(spin ? 33 : 2000); // solid: refresh now and then, in case the device was replugged
+                            }
+                        }
+                    }
+                    catch (Exception e) { Log.W("Sync " + match + ": " + e.Message + ", neuer Versuch in 10 s"); for (int i = 0; i < 100 && !stopping; i++) Thread.Sleep(100); }
                 }
             });
             t.IsBackground = true;
