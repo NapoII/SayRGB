@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Keyboards and other OpenRGB devices follow the case look (`sync`): the spin runs key column by key column across the keyboard, same color and speed, night mode included, with its own night brightness (`sync-night`) so the keys stay readable. Tested with Corsair Strafe MK.2
 * Fan speed by temperature for wireless fans (`fan-curve`, `fan-source`): without L-Connect they no longer blast at full factory speed. The pump is never touched
 * Fan speed profiles (Silent, Balanced, Performance, Full, Off) in the tray menu and on the status page, switched live without a restart, with rpm per fan group
 * Night mode in the tray: all light and screens at 2 %, kept for the next start

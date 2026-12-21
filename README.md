@@ -59,7 +59,7 @@ One small program. No account. No cloud. No telemetry. No installer. You read th
 
 * **Screens.** Any video on the HydroShift II pump screen (480 px) and on every TL LCD fan screen (400 px). Different video per screen, cross fade between two videos, rotation and zoom per screen.
 * **Temperatures on the pump.** Live water temperature drawn into the video, in any font you like, even OTF.
-* **Light.** Running light on the fans and the pump ring, in sync with the video. Soft pulse for RAM and mainboard ARGB through OpenRGB.
+* **Light.** Running light on the fans and the pump ring, in sync with the video. Soft pulse for RAM and mainboard ARGB through OpenRGB. Your keyboard can join the spin too.
 * **Quiet fans.** Optional fan curve by water temperature for wireless fans, so they do not blast at full speed without L-Connect.
 * **Tray.** CPU and GPU temperature as two small numbers next to your clock.
 * **Status page.** One black and white page that shows what runs where. Opens from the tray.
@@ -74,6 +74,7 @@ One small program. No account. No cloud. No telemetry. No installer. You read th
 | Lian Li TL LCD fan controller (wired) | `43A8:0102` | fan light, stored in the controller |
 | Lian Li SL / TL wireless dongle (TX and RX) | `0416:8040` `0416:8041` | wireless fan light, water temperature, fan speed by temperature |
 | Any RAM or mainboard OpenRGB knows | OpenRGB SDK | pulse, tested with Kingston FURY DDR5 and Gigabyte X870 ARGB |
+| Corsair Strafe MK.2 keyboard (or any keyboard OpenRGB knows) | `1B1C:1B48` via OpenRGB SDK | follows the case spin key by key (`sync`), no iCUE needed |
 | NVIDIA GPU | NVML | temperature in the tray |
 | AMD Ryzen (Zen 1 to Zen 5) | PawnIO | temperature in the tray, needs admin once |
 

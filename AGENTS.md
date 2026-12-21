@@ -86,6 +86,8 @@ The user probably pasted the setup prompt from the README. Then:
 | `pump-pulse` | 0..1 | pump ring spin also breathes, from this level up to full (for example `0.55`) |
 | `mode` | `show` or `night` | night puts all light and screens at `night-level` (default `0.02`). Also in the tray menu, kept for the next start |
 | `ram-pulse` | names | pulse OpenRGB devices whose name contains one of these texts, separated by `;`, for example `Kingston;ZOTAC` |
+| `sync` | names | OpenRGB devices (keyboard, mouse pad, strip) whose name contains one of these texts follow the case look: with `spin` the same spots run left to right across the keys (key matrix from OpenRGB, whole width is one turn), otherwise the solid `color`. Night mode included. For example `Corsair` |
+| `sync-night` | 0..1 | brightness of the `sync` devices in night mode, so the keys stay readable (default `night-level`), for example `0.3` |
 | `argb-pulse` | `zone:leds` | pulse a mainboard ARGB header through OpenRGB, for example `0:120` |
 | `argb-level` | 0..1 | overall brightness of that ARGB header, for example `0.4` |
 | `ram-period`, `ram-min` | seconds, 0..1 | pulse speed and lowest brightness, shared by RAM and ARGB |
